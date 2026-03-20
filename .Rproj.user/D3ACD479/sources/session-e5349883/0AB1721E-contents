@@ -1,0 +1,1529 @@
+---
+title: "P9185 Project 1: Protocol of a Phase II MATIK Trial"
+author: "Kate Colvin"
+date: "February 12th, 2026"
+output: pdf_document
+header-includes:
+  - \usepackage{float}
+---
+
+```{r setup, include=FALSE}
+
+knitr::opts_chunk$set(echo = FALSE)
+
+library(readxl)
+library(tidyverse)
+library(knitr)
+library(kableExtra)
+library(table1)
+library(janitor)
+library(patchwork)
+library(gridExtra)
+library(lattice)
+library(nlme)
+library(broom.mixed)
+library(gtsummary)
+library(lme4)
+library(lmerTest)
+library(ggplot2)
+library(DHARMa)
+library(gt)
+library(glmmTMB)
+library(performance)
+library(sjPlot)
+
+options(scipen = 999)
+
+```
+
+# I. Introduction
+
+MATIK is a newly identified, highly contagious, viral skin disease that causes serious and potentially life-threatening deadly skin rashes and infections in patients. MATIK has been identified as an emerging epidemic, posing a serious health risk to the public. As a result, the development of treatments for MATIK is an urgent public health priority. After initial animal testing and phase I trials, three potential treatments for MATIK have been identified: an oral pill (Pill A), and two gels that are applied to the skin (Gel B and Gel C). After Phase I trials, the recommended regimens and dosages for each medication are as follows, administered over the course of four weeks: 
+
+- **Pill A**: 200 mg once daily
+
+- **Gel B**: 1% concentration applied three times daily
+
+- **Gel C**: 2% concentration applied once daily
+
+
+Because MATIK is a chronic condition, long-term safety and feasibility of consistent medication adherence are important indicators of long-term treatment success. Specifically, researchers suspect that differences in product type (pill versus gel) and regimen (once daily versus three times daily) may have an impact on patient adherence behavior and medication tolerance. This Phase II, randomized, open-label, multi-site crossover trial was designed with the primary objectives of comparing the safety and adherence profiles of Pill A, Gel B, and Gel C in patients. Secondary objectives of this trial include performing a preliminary comparison of systemic and local Pharmacokinetics (PK) between the three treatments and potential correlation with adverse event occurrence or medication adherence, as well as identifying the demographic factors associated with adherence, and any differential effects of these factors based on product type or regimen. 
+
+
+# II. Methods
+
+This is a Phase II, randomized, open-label, multi-site crossover trial. Patients were recruited from a number of hospitals, primary care clinics, and community-based health services for this study. Recruitment materials were approved by site by the appropriate Institutional Review Boards and Ethics Committees. Accrual was to be completed in 6-9 months per site. Once enrolled, patients were randomized into equally sized groups and assigned to one of six treatment sequences, covering all possible orderings of the treatments (e.g. Pill A -> Gel B -> Gel C). 
+
+In each sequence, patients received their allocated treatments in three, four-week periods that were separated by a one-week washout period, making the total trial duration fifteen weeks for each individual patient. Patients received each treatment at the recommended doses that were determined during Phase I testing, as specified in the Introduction (Section I). Note that in this crossover design, each patient receives every treatment, allowing researchers to account for subject-to-subject variability in the analysis phase of this study. 
+
+The primary endpoints of this study were as defined below, and were collected during each week of the three, four-week trial periods (12 measurements per patient, total): 
+
+
+- **Safety**: The number of grade 2 or higher adverse events occurred during that week
+
+- **Adherence**: The number of days (out of 7 days) that patients are able to take pills or apply gels as prescribed
+
+
+The secondary endpoints were:
+
+- **Pharmacokinetics**: Viral loads in the blood plasma and affected skin tissues, measured at the beginning and at the end of each period (6 measurements per patient, total)
+
+- **Demographics**: age, gender, and race, collected at baseline
+
+
+Due to the crossover design of this study, all analyses were performed using mixed-effects models to account for within-subject correlation. Every model included treatment (individual or grouped) and period as fixed effects, and participant ID was included as a random effect. In an initial analysis, potential carryover effects, or effects caused by sequence assignment, were not found to be statistically significant and were therefore excluded from the final models and results. 
+
+
+# III. Results
+
+180 MATIK patients were recruited from a number of hospitals, primary care clinics, and community-based health services. Full treatment and endpoint data was collected for all patients. The average age of patients in this study was 32, with the youngest patient being 18 and the oldest patient being 45. The majority of patients were Black (36%) or Other (36%), and the remaining patients were White (29%). A slight majority of patients were Male (55%). Patient demographics were uniformly spread between randomly assigned sequence groups.
+
+Initial versions of the models described in the following sections included carryover effect (i.e. sequence), which was later removed when no significant effect was found for any of the endpoints. Therefore, all final models presented do not include carryover effect as an explanatory variable. The notation used in the below equations is described in the Appendix (Section V). 
+
+
+### 3.1 Primary Objective 1: Evaluation and Comparison of Treatment Safety
+
+In our initial graphs of adverse event occurrence in patients, we found that the proportion of adverse events per period is low across all patients in all sequence groups and little difference occurred over the four weeks within each period. Therefore, adverse event data was totaled across each period to make a new aggregated outcome variable. 
+
+To model the impact of treatment choice on adverse event occurrence we used mixed effects logistic regression models, with our primary hypotheses of interest being $H_0: \tau_{A} = \tau_{B} = \tau_{C}$ versus $H_A:$ at least one $\tau$ value is different from the others. Three mixed effects logistic regression models were first compared using likelihood ratio tests to evaluate which timing and demographic variables were statistically significant predictors of adverse event occurrence in each period. After conducting these tests, the following model was chosen, which excluded race, gender, and a treatment-period interaction term, all of which were not found to statistically significantly improve the model. 
+
+$$
+\begin{aligned}
+{logit}(P(AE_{ik} = 1)) &= b_{k} + \mu +\tau +\pi_i + \beta*{age_{k}},\ &\quad b_{k} \sim N(0, {{\sigma}^2}_b)
+\end{aligned}
+$$
+
+We report the results of this model in *Table 1*, which shows that between treatment, period, and age, only age was found to have a statistically significant association with adverse event occurrence (OR = 1.19, [1.12, 1.27], p < 0.001). For each additional year of age after 18, the odds of an adverse event occurring increased by 19%. The predicted probabilities of an adverse event occurring versus age is shown in *Figure 1*. Looking at this plot, the predicted probability remains below 15% up until roughly the age of 40, and only maxes out at 30%, indicating that predicted probability of an adverse event is relatively low for all patients. 
+
+There was no statistically significant difference in treatment safety between Pill A, Gel B, or Gel C. This, combined with a relatively low predicted probability of adverse event occurrence overall, indicates that all treatments are relatively safe, but that safety should be more closely monitored in older patients (between 40 to 45, in this study). All model diagnostics were checked and there were no concerning deviations from model assumptions.
+ 
+
+### 3.2 Primary Objective 2: Evaluation and Comparison of Treatment Adherence 
+
+*Figure 2* plots the distributions of patient medication adherence overall and by treatment, respectively. Looking at the top bar plot, we can see that ~70% of patients had high-adherence (>5 days per week) for at least 9 out of the 12 weeks of the trial. Looking at the bottom bar plot, we can see that most patients were able to maintain high-adherence of Pill A for all four weeks, with lesser adherence seen with the other two treatments. This suggests that long-term treatment adherence may be feasible and most likely for Pill A. 
+
+*Figure 3* plots individual patient adherence over time, stratified by treatment. This shows that medication adherence drops over time. Based on this, we chose to include week in our model as a linear variable, since a continuous change in time was observed. Overall, Pill A seems to have the highest average adherence and the flattest slope over time, followed by Gel C, and then Gel B. 
+
+We used a binomial generalized linear mixed model to compare the adherence profiles of Pill A, Gel B, and Gel C, where $Y_{hik}$ is the number of number of days adhered (0–7) for subject k, in period i, for week h, and p is their associated probability of adherence. Our primary hypotheses of interest were $H_0: \tau_{A} = \tau_{B} = \tau_{C}$ versus $H_A:$ at least one $\tau$ value is different. The model used is specified below. 
+
+$$
+\begin{aligned}
+& Y_{hik} \sim \text{Binomial}\big(n=7, p_{hik}\big), \\[1em]
+& \text{logit}(p_{hik}) = \mu + b_k + \pi_i + \tau + \gamma*h, &\quad b_k \sim \mathcal{N}(0, \sigma_b^2)
+\end{aligned}
+$$
+
+We report the results of this model in *Table 2*, which confirmed the trends we identified in *Figure 3*. Pill A had the best adherence of the three treatments -- the odds of adhering to Gel B were 86% lower than Pill A (OR = 0.14, [0.12, 0.17], p < 0.001), and the odds of adhering to Gel C were 79% lower than Pill A (OR = 0.21, [0.17, 0.24], p < 0.001), on any given day, averaging across subjects, after accounting for subject-to-subject variability, week number, period, and sequence. Additionally, for each additional week, the odds of adherence decreases by 27% (OR = 0.73, [0.69, 0.76], p < 0.001), after accounting for subject-to-subject variability, treatment, period, and sequence. Based on these results, we can conclude that Pill A seems like the most feasible candidate for long-term medication adherence of the three treatments. Model diagnostics were evaluated using the DHARMa package in R, and no concerning deviations from model assumptions were observed. 
+
+
+### 3.3 Secondary Objective 1: Comparison of Treatment Systemic and Local Pharmacokinetics
+
+Individual blood viral load and skin viral load over time, stratified by treatment, are shown in *Figure 4* and *Figure 5*, respectively. All treatments lead to a decrease in blood and skin viral load over the four weeks. Between each treatment, there's no clear difference in the average rate of viral load decrease in either plot, but Pill A clearly has less variability in outcomes between patients. 
+
+Four linear mixed effects models were used to examine the change in blood and skin viral loads (baseline minus end of period) by treatment group, study period, and baseline viral load, including either adverse event status or overall adherence, respectively. The base formula for these models are given below, where blood and skin viral load were each separate outcomes ($Y_i$) for these models, and $\alpha$ indicates either adverse event or adherence effect, depending on the model. Our primary hypotheses of interest were $H_0: \tau_{A} = \tau_{B} = \tau_{C}$ versus $H_A:$ at least one $\tau$ value is different, as well as $H_0:\alpha = 0$ versus $H_A: \alpha \ne 0$. 
+
+$$
+\begin{aligned}
+& Y_{ik} = \mu + b_k + \pi_i + \tau + \alpha +\epsilon_i &\quad
+& b_k \sim \mathcal{N}(0, \sigma_b^2), \quad \epsilon_i \sim \mathcal{N}(0, \sigma^2)
+\end{aligned}
+$$
+
+The results from these models are reported in *Table 3* and *Table 4*, respectively. From *Table 3*, we can see that Pill A had significantly greater decrease in blood and skin viral load than Gel B or Gel C. Adverse event occurrence was associated with a final blood viral load drop that is 21 units smaller ([-14.8, -9.4], p < 0.001) and skin viral load drop that is 44.8 units smaller ([-53.5, -36.1], p < 0.001). Initial blood and skin viral loads were also statistically significant predictors of viral load change in their respective models. 
+
+From *Table 4*, we again can see that Pill A had a significantly greater decrease in blood and skin viral load than Gel B or Gel C, this time accounting for treatment adherence instead of adverse event occurrence in the model. Each additional day of total adherence was associated with a blood viral load drop that is 1.4 units greater ([1.1, 1.6], p < 0.001) and a skin viral load drop that is 2.5 units greater ([2.0, 3.0], p < 0.001). Initial blood and skin viral loads were once again statistically significant predictors of viral load change in their respective models. In all of the above models, no significant deviations from model assumptions were found. 
+
+
+### 3.4 Secondary Objective 2: Demographic and Regimen Effects on Adherence 
+
+To identify demographic factors associated with treatment adherence and whether they differ by product used (pill or gel) or regimen (three times a day or once a day), we initially developed two binomial generalized mixed models -- one analyzing the main effects of the demographic factors, product-type, and regimen on adherence, and one that includes interaction terms between all demographic variables and product-type, and all demographic variables and regimens. We found that no interaction terms were statistically significant (i.e. demographic effects do not seem to differ by regimen or product type). Based on this result, we selected the main effects model to interpret for our final results. The formula for this model is given below, and we are testing the hypotheses that $H_0: \beta_d = \beta_r = \beta_p = 0$ versus $H_A:$ at least one $\beta \ne 0$.
+
+$$
+\begin{aligned}
+& Y_{hik} \sim \text{Binomial}\big(n=7, p_{hik}\big), \\[1em]
+& \text{logit}(p_{hik}) = \mu + b_k + \pi_i + \gamma*h + \beta_d *d_k + \beta_r * regimen + \beta_p *product, &\quad b_k \sim \mathcal{N}(0, \sigma_b^2)
+\end{aligned}
+$$
+
+The results of this model are shown in *Table 5*. We found that age was the only demographic variable with a statistically significant impact on treatment adherence. For every additional year of age, the odds of product adherence increases by a factor of 1.22 (OR = 1.22, [1.19, 1.25], p < 0.001). Both regimen and product were statistically significant predictors of product adherence. The odds of adhering to a 3/day regimen were 29% lower than a 1/day regimen (OR = 0.71, [0.63, 0.80], p < 0.001) and the odds of adhering to a pill were 4.84 times higher than a gel medication (OR = 4.84, [4.12, 5.70], p < 0.001). Finally, as found in Section 3.2, week is still a statistically significant predictor of adherence, with adherence dropping as time goes on, even when accounting for demographic, regimen, and product factors (OR = 0.73, [0.69, 0.76], p < 0.001). 
+
+
+# IV. Discussion & Next Steps
+
+From this Phase II trial, we found that all three treatments, Pill A, Gel B, and Gel C, were safe; the baseline odds of adverse events for all three treatments is very low. Pill A was associated with highest product adherence, so long-term adherence seems most feasible for this treatment. Additionally, Pill A had a significantly greater decrease in viral load than Gel B or Gel C. Also, higher adherence and the absence of adverse events were independently associated with greater decrease in viral load. Age was an important predictor of adverse event occurrence and product adherence, indicating that future studies should further examine the impact of age on patient adherence and outcomes. 
+
+This phase II trials had a number of limitations that should be addressed in future studies. Particularly, this study was limited to 180 participants, or only 30 per treatment sequence. A greater sample size of patients assigned to each sequence may allow elucidation of carryover effects that were not found in this study. Additionally, the oldest patient in this study was 45, which limits the applicability of these results to older MATIK patients. Especially given the significance of age in both treatment safety and adherence, the recruitment of older patients is critical in better understanding medication tolerance and the mitigation of adverse events. Finally, each patient only underwent each treatment for four weeks, which is very short given that MATIK is a chronic disease, and may require life-long treatment. In order to better understand long-term treatment effectiveness and medication adherence, a longer-term study is required. 
+
+Based on these preliminary results, we recommend pursuing Pill A as the most viable treatment option for MATIK. There was no significant difference in adverse event occurrence between the three treatments, and Pill A had statistically significantly higher adherence and a greater decrease in patient viral load compared to Gel B and Gel C. We recommend a Phase III trial where patients are administered Pill A at 200 mg - once a day for an extended period (1-4 years) in a multi-site, randomized, open-label, longitudinal study, with blood and skin viral loads as the primary outcomes of interest. Additionally, we recommend a deeper analysis of pharmacokinetics at different dosages to potentially mitigate adverse events, and the recruitment of patients from a wider age range, if possible. Finally, additional behavioral and drug tolerance data would be useful to investigate the lower associated adherence in younger patients. 
+
+
+
+\newpage 
+
+# V. Appendix 
+
+**Formula Notation** used in model specification:  
+
+$$
+\begin{alignedat}{3}
+k:& \text{subject}, k = 1,...,180 
+&\quad& b: \text{subject-specific intercepts} 
+&& \beta: \text{demographic, product, or regimen effects} \\
+j:& \text{sequence}, j=0,1,2 
+&& \lambda: \text{sequence/carryover effect} 
+&\quad& \alpha: \text{adverse event or adherence effects}  \\
+i:& \text{period}, i=1,2,3 
+&& \pi: \text{period effect} 
+&& \varepsilon: \text{residual error} \\
+h:& \text{week}, h=1,2,3,4 
+&& \gamma: \text{week effect} 
+&& \\
+\tau:& \text{treatment effect} 
+&& \mu: \text{fixed-effect intercept} 
+&&
+\end{alignedat}
+$$
+
+```{r, message = FALSE, echo = FALSE}
+
+# RESULTS 3.1 BEGINS (Primary Goal 1)
+
+endpoints <- read.csv("endpoints.csv") %>%
+  mutate(carryover_period2 = period1,
+         carryover_period3 = period2) 
+
+overall_endpoints <- endpoints %>%
+  mutate(study_sequence = paste(period1, paste(period2, period3, sep = "_"), sep = "_")) |> 
+  pivot_longer(cols = period1:period3,
+               names_to = "period",
+               values_to = "treatment") %>%
+  mutate(
+    AE_pillA_total = rowSums(select(., starts_with("AE_pillA")), na.rm = TRUE),
+    AE_gelB_total = rowSums(select(., starts_with("AE_gelB")), na.rm = TRUE),
+    AE_gelC_total = rowSums(select(., starts_with("AE_gelC")), na.rm = TRUE),
+    Adhere_pillA_total = rowSums(select(., starts_with("Adhere_pillA")), na.rm = TRUE),
+    Adhere_gelB_total = rowSums(select(., starts_with("Adhere_gelB")), na.rm = TRUE),
+    Adhere_gelC_total = rowSums(select(., starts_with("Adhere_gelC")), na.rm = TRUE),
+    overall_safety = case_when(
+      treatment == "Pill A" ~ factor(ifelse(AE_pillA_total > 0, 1, 0)),
+      treatment == "Gel B" ~ factor(ifelse(AE_gelB_total > 0, 1, 0)),
+      treatment == "Gel C" ~ factor(ifelse(AE_gelC_total > 0, 1, 0))),
+    overall_adhere = case_when(
+      treatment == "Pill A" ~ Adhere_pillA_total,
+      treatment == "Gel B" ~ Adhere_gelB_total,
+      treatment == "Gel C" ~ Adhere_gelC_total),
+    carryover = factor(case_when(
+      period == "period1" ~ "0",
+      period == "period2" ~ carryover_period2,
+      period == "period3" ~ carryover_period3))) %>%
+  dplyr::select(-c(AE_pillA_week1:carryover_period3), -c(AE_pillA_total:AE_gelC_total), -c(Adhere_pillA_total:Adhere_gelC_total))
+
+endpoint_clean_dat <- overall_endpoints |> 
+  mutate(carryover = factor(case_when(
+      period == "period1" ~ "0",
+      period == "period2" ~ "carryover_period1",
+      period == "period3" ~ "carryover_period2")), 
+      adverse_event = case_when(
+        overall_safety == 0 ~ "No",
+        overall_safety == 1 ~ "Yes"),
+      adverse_event = as.factor(adverse_event),
+      treatment = fct_relevel(treatment, "Pill A", "Gel B", "Gel C"), 
+      seq = case_when(study_sequence %in% c("Pill A_Gel B_Gel C", "Gel B_Pill A_Gel C") ~ "0", 
+                      study_sequence %in% c("Pill A_Gel C_Gel B", "Gel C_Pill A_Gel B") ~ "1", 
+                      study_sequence %in% c("Gel B_Gel C_Pill A", "Gel C_Gel B_Pill A") ~ "2"), 
+      seq = as.factor(seq)) |> 
+  arrange(study_sequence)
+
+```
+
+```{r, message = FALSE, echo = FALSE}
+
+# Proportion of Adverse Events per period
+lst <- split(endpoint_clean_dat, endpoint_clean_dat$study_sequence)
+
+```
+
+```{r, message = FALSE, echo = FALSE, include = FALSE}
+
+par(mfrow=c(3, 2), mar = c(2, 4, 2, 1)) 
+for (i in 1:length(lst)){
+  mosaicplot(~ period + adverse_event, data = lst[[i]], color = TRUE, main = names(lst)[i], xlab = "", cex.axis = 0) 
+  abline(h = 0.5, col = "black", lwd = 1, lty = 2)
+}
+par(mfrow=c(1,1))
+#dev.off()
+
+# Patient Distribution: 30 people in per treatment sequence
+# Initial Observation: Most patients do not face adverse events over the course of 4 weeks in each of the consecutive periods.
+
+```
+
+```{r, message = FALSE, echo = FALSE}
+
+demo_data <- read_csv("baseline.csv") |> 
+  dplyr::select(c(ptid, age, gender, race)) |> 
+  mutate(gender = case_when(gender == 0 ~ "Male", 
+                            gender == 1 ~ "Female"))
+
+endpoint_clean_dat <- endpoint_clean_dat |> 
+  full_join(demo_data, by = "ptid") |> 
+  relocate(ptid, adverse_event, study_sequence) |> 
+  janitor::clean_names()
+
+```
+
+```{r, eval = FALSE, echo = FALSE, include = FALSE}
+
+# Demographic summary
+
+demo_data |> 
+  tbl_summary(
+    gender,
+    include = c(race, age)
+  ) |> 
+  as_kable_extra(caption = "Distributional Summary of Predictor variables in the Study", 
+                 booktabs = TRUE, longtable = TRUE, linesep = "")  |> 
+  kable_styling(latex_options = "hold_position", font_size = 12)
+
+```
+
+```{r, echo = FALSE, message = FALSE, include = FALSE}
+
+endpoint_clean_dat |> 
+  tbl_strata(
+    strata = c(period),
+    .tbl_fun = ~ tbl_summary(
+      adverse_event,
+      data = .x,
+      include = age
+    ) |>
+      add_p()
+  ) |> 
+  as_kable_extra(caption = "Distributional Summary of Predictor variables in the Study", 
+                 booktabs = TRUE, longtable = FALSE, linesep = "")  |> 
+  kable_minimal() |> 
+  kable_styling(latex_options = "hold_position", font_size = 8)
+
+```
+
+```{r, message = FALSE, echo = FALSE, include = FALSE}
+
+# GLMM Model Selection
+
+glmm1 <- glmer(adverse_event ~ treatment*period + seq + age + gender + race + (1 | ptid), 
+               family = binomial, data = endpoint_clean_dat, nAGQ = 0)
+
+# correlation of fixed effects is related to Fisher information of estimates
+# random.effects(glmm1)
+# fixed.effects(glmm1)
+# vcov(glmm1)
+
+glmm2 <- glmer(adverse_event ~ treatment+period + seq + age + gender + race + (1 | ptid), 
+               family = binomial, data = endpoint_clean_dat, nAGQ = 0)
+anova(glmm2,glmm1) |> 
+  broom::tidy() |> 
+  kable(caption = "LRT Between Model w/ and w/o Interaction Between Tx and Period", 
+                 booktabs = TRUE, longtable = FALSE, linesep = "", digits = 2)  |> 
+  kable_styling(latex_options = "hold_position", font_size = 14)
+
+# no significant deviation between the model with and without interaction
+
+```
+
+```{r, message = FALSE, echo = FALSE, include = FALSE}
+
+glmm3 <- glmer(adverse_event ~ treatment + period + age + (1 | ptid), 
+               family = binomial, data = endpoint_clean_dat, nAGQ = 0)
+
+anova(glmm3,glmm2) |> 
+  broom::tidy() |> 
+  kable(caption = "LRT Between Model w/ and w/o Race, Gender and Carryover Effect",  booktabs = TRUE, longtable = FALSE, linesep = "", digits = 2)  |> 
+  kable_styling(latex_options = "hold_position", font_size = 14)
+
+# Not a significant deviation between the model with and without gender, 
+# race and period and removing carry over effect as there's none
+
+final_mod <- glmm3
+
+```
+
+```{r, message = FALSE, echo = FALSE, warning = FALSE, include = FALSE}
+
+# Model Result (with Carryover Effect)
+
+glmm_ad_table <- tbl_regression(
+  glmm2,
+  exponentiate = TRUE, 
+  intercept = TRUE,
+  label = list(
+    treatment ~ "Treatment",
+    period ~ "Period",
+    seq ~ "Treatment Sequence")) %>%
+  bold_p() %>%
+  bold_labels() %>% 
+  modify_table_body(
+    ~ .x %>%
+      mutate(
+        label = case_when(
+          variable == "seq" & label == "0" ~ "ABC or BAC",
+          variable == "seq" & label == "1" ~ "CAB or ACB",
+          variable == "seq" & label == "2" ~ "BCA or CBA",
+          TRUE ~ label)))
+
+glmm_ad_table
+
+```
+
+>
+
+**Table 1: Model Results for the Effects of Treatment, Period, and Age on Adverse Events**. There was no significant difference in adverse event occurrence between treatments. Age turned out to be the only statistically significant predictor of adverse event occurrence. 
+
+```{r, message = FALSE, echo = FALSE}
+
+# Final Model Result (without Carryover Effect)
+
+glmm_ad_table <- tbl_regression(
+  glmm3,
+  exponentiate = TRUE, 
+  intercept = TRUE,
+  label = list(
+    treatment ~ "Treatment",
+    period ~ "Period")) %>%
+  bold_p() %>%
+  bold_labels() %>% 
+  modify_table_body(
+    ~ .x )
+
+# glmm_ad_table %>% as_kable(caption = "**Effects of Treatment, Period, and Age on Adverse Events**")
+glmm_ad_table %>% as_kable() 
+
+```
+
+```{r, fig.width = 5, height = 4, message = FALSE, echo = FALSE, include = FALSE}
+
+#pdf("fixed_effect_oddsand_ci.pdf", height = "20", width = "7")
+plot_model(final_mod, type = "est", transform = "exp") +
+  geom_hline(yintercept = 1, color = "black", linetype = 2, linewidth = 0.5) +
+  theme_classic()
+
+#dev.off()
+
+```
+
+
+```{r, fig.width =6, fig.height =4, message = FALSE, echo = FALSE, include = FALSE}
+
+### AE Prediction
+
+a <- as_tibble(fitted(final_mod))
+ggplot(a, aes(x = value)) +
+  geom_histogram(alpha = 0.2, fill = "red", color = "darkgrey") +
+labs(x = "OR of Adverse Events", y = "Number of Patients", 
+     title = "Distribution of OR for Adverse Events") +
+  theme_classic()
+
+```
+
+>
+
+**Figure 1: Predicted Probabilities of Adverse Events by Age**. Predicted probability remains below 15% up until ~40. The maximum predicted probability is a little over 30%, seen at age 45. Predicted probability of an adverse event is relatively low for all patients. 
+
+>
+
+```{r, fig.width = 6, fig.height = 3.25, echo = FALSE, message = FALSE, fig.align='center'}
+
+plot_model(final_mod, type = "pred",
+           terms = "age [all]", title = NULL) +
+  #geom_hline(yintercept = 0, color = "black", linetype = 2, linewidth = 0.5) +
+  theme_minimal() 
+
+```
+
+
+```{r, include = FALSE, message = FALSE}
+
+# RESULTS 3.2 BEGINS (Primary Goal 2)
+
+baseline <- read_csv("baseline.csv") %>% 
+  janitor::clean_names()
+baseline
+
+endpoints <- read_csv("endpoints.csv") %>% 
+  janitor::clean_names()
+endpoints
+
+```
+
+```{r, include = FALSE, message = FALSE}
+
+# Organizing data for this problem (selecting out variables, long format)
+
+ad <- endpoints %>%
+  mutate(seq = paste0(
+    case_when(period1 == "Pill A" ~ "A",
+              period1 == "Gel B"  ~ "B",
+              period1 == "Gel C"  ~ "C"),
+    case_when(period2 == "Pill A" ~ "A",
+              period2 == "Gel B"  ~ "B",
+              period2 == "Gel C"  ~ "C"),
+    case_when(period3 == "Pill A" ~ "A",
+              period3 == "Gel B"  ~ "B",
+              period3 == "Gel C"  ~ "C")),
+    sequence = case_when(
+      seq %in% c("ABC", "BAC") ~ 0,
+      seq %in% c("CAB", "ACB") ~ 1,
+      seq %in% c("BCA", "CBA") ~ 2)) %>%
+  pivot_longer(
+    cols = starts_with("adhere_"),
+    names_to = c("treatment", "week"),
+    names_pattern = "adhere_(.*)_week(\\d)",
+    values_to = "adherence") %>%
+  mutate(week = as.integer(week),
+         treatment_norm = case_when(
+           treatment == "pill_a" ~ "Pill A",
+           treatment == "gel_b" ~ "Gel B",
+           treatment == "gel_c" ~ "Gel C"),
+         period = case_when(
+           treatment_norm == period1 ~ 1,
+           treatment_norm == period2 ~ 2,
+           treatment_norm == period3 ~ 3,
+           TRUE ~ NA), 
+         period = as.integer(period)) %>%
+  filter(!is.na(period)) %>%
+  mutate(
+    ptid = factor(ptid),
+    treatment = factor(treatment_norm, levels = c("Pill A", "Gel B", "Gel C")),
+    period = factor(period),
+    week = as.integer(week), 
+    sequence = factor(sequence)) %>% 
+  select(ptid, sequence, period, week, treatment, adherence)
+
+
+# Adding demographic factors (age, race, gender)
+demo <- baseline %>% 
+  select("ptid", "age", "race", "gender") %>% 
+  mutate(ptid = factor(ptid), 
+         race = factor(race, levels = c("white", "black", "others")), 
+        # race = factor(race), 
+         gender = factor(gender))
+ad <- ad %>% left_join(demo, by = "ptid")
+
+```
+
+
+```{r, message = FALSE, include = FALSE}
+
+# Not stratified by treatment, over 12 weeks
+
+patient_adherence <- ad %>%
+  group_by(ptid) %>%
+  summarize(
+    high_weeks = sum(adherence >= 6),
+    prop_high = mean(adherence >= 6))
+
+patient_adherence %>% filter(high_weeks >= 9)
+
+ad_bar <- ggplot(patient_adherence, aes(x = high_weeks)) +
+  geom_bar(fill = "navy") +
+  scale_x_continuous(breaks = 0:12) +
+  labs(
+    x = "# of High-Adherence Weeks (>5 days/week)",
+    y = "# of Patients",
+    title = "Distribution of High Adherence Weeks Across Patients") +
+  theme_minimal() + 
+  theme(plot.title = element_text(size = 10))
+
+## Stratified by treatment
+
+patient_adherence <- ad %>%
+  group_by(ptid, treatment) %>%
+  summarize(
+    high_weeks = sum(adherence >= 6),
+    prop_high = mean(adherence >= 6))
+
+patient_adherence %>% filter(high_weeks >= 9)
+
+ad_bar_strat <- ggplot(patient_adherence, aes(x = high_weeks, fill = treatment)) +
+  geom_bar() +
+  scale_x_continuous(breaks = 0:12) +
+  labs(
+    x = "# of High-Adherence Weeks (>5 days/week)",
+    y = "# of Patients",
+    title = "Distribution of High Adherence Weeks Across Patients, by Treatment") +
+  theme_minimal() + 
+  theme(plot.title = element_text(size = 10))
+
+```
+
+**Figure 2: The Distribution of Patient High Adherence Weeks**. Most patients maintained high medication adherence for most weeks. For Pill A, most patients maintained high adherence for all four weeks.
+
+>
+
+```{r, message = FALSE, fig.width = 7, fig.height = 4}
+
+grid.arrange(ad_bar, ad_bar_strat, nrow = 2)
+
+```
+
+>
+
+**Figure 3: Individual Patient Adherence Over Time, by Treatment**. For all three treatments, patients had a drop in adherence over the course of four weeks. Pill A has the highest adherence overall. 
+
+```{r, fig.align="center", message = FALSE, fig.width = 7, fig.height = 4,}
+
+ad_plot <- ggplot(ad, aes(x = week, y = adherence, group = ptid, color = treatment)) +
+  geom_line(alpha = 0.25) +
+  geom_point(alpha = 0.25) + 
+  stat_summary(aes(group = treatment), 
+               fun = mean, geom = "line", size = 1, color = "black") +
+  facet_wrap(~treatment) +
+  labs(x = "Week", y = "Adherence (days/week)") +
+    #   title = "Figure 2: Individual Patient Adherence Over Time, by Treatment") +
+  theme_minimal()
+
+ad_plot
+
+```
+
+> 
+
+```{r, include = FALSE, message = FALSE}
+
+# Reformatting for Binomial Mixed Model
+ad <- ad %>%
+  mutate(adherent = adherence,
+         nonadherent = 7 - adherence)
+
+# Binomial Mixed Model 
+glmm_ad <- glmer(
+  cbind(adherent, nonadherent) ~ treatment + week + period + (1 | ptid), 
+  family = binomial(link = "logit"),
+  data = ad)
+# summary(glmm_ad)
+
+```
+
+**Table 2: Model Results for the Effects of Treatment, Period, and Week on Adherence**. Taking Gel B and Gel C statistically significantly decreased the odds of patient adherence when compared to Pill A. For every additional week on medication within a period, odds of patient adherence decreased. 
+
+>
+
+```{r, message = FALSE}
+
+glmm_ad_table <- tbl_regression(
+  glmm_ad,
+  exponentiate = TRUE, 
+  label = list(
+    treatment ~ "Treatment",
+    week ~ "Week",
+    period ~ "Period")) %>%
+  bold_p() %>%
+  bold_labels()
+ # modify_caption("**GLMM Results of Treatment on Adherence**")
+
+# glmm_ad_table %>% as_kable(caption = "**Effects Treatment, Period, and Week on Adherence**")
+glmm_ad_table %>% as_kable()
+
+```
+
+```{r, eval = FALSE, message = FALSE, include = FALSE}
+
+# Model Diagnostics
+sim_ad <- simulateResiduals(fittedModel = glmm_ad)
+plot(sim_ad)
+
+```
+
+
+```{r}
+
+# RESULTS 3.3 BEGINS (Secondary Goal 1)
+
+baseline <- read.csv("baseline.csv") %>%
+  dplyr::select(-X) %>%
+  mutate(sequence_ind = factor(case_when(
+           period1 %in% c("Pill A", "Gel B") & period2 %in% c("Pill A", "Gel B") ~ 0,
+           period1 %in% c("Pill A", "Gel C") & period2 %in% c("Pill A", "Gel C") ~ 1,
+           .default = 2)),
+         seq = factor(paste0(
+    case_when(period1 == "Pill A" ~ "A",
+              period1 == "Gel B"  ~ "B",
+              period1 == "Gel C"  ~ "C"),
+    case_when(period2 == "Pill A" ~ "A",
+              period2 == "Gel B"  ~ "B",
+              period2 == "Gel C"  ~ "C"),
+    case_when(period3 == "Pill A" ~ "A",
+              period3 == "Gel B"  ~ "B",
+              period3 == "Gel C"  ~ "C"))),
+    race = factor(case_when(
+      race == "black" ~ "Black",
+      race == "others" ~ "Other",
+      race == "white" ~ "White"), levels = c("Black", "White", "Other")))
+
+
+baseline_long <- baseline %>%
+  pivot_longer(cols = period1:period3,
+               names_to = "period",
+               values_to = "treatment") %>%
+  mutate(bloodVL_before = case_when(
+            period == "period1" ~ bviral0,
+            period == "period2" ~ bviral2,
+            period == "period3" ~ bviral4),
+         bloodVL_after = case_when(
+            period == "period1" ~ bviral1,
+            period == "period2" ~ bviral3,
+            period == "period3" ~ bviral5),
+         skinVL_before = case_when(
+            period == "period1" ~ sviral0,
+            period == "period2" ~ sviral2,
+            period == "period3" ~ sviral4),
+         skinVL_after = case_when(
+            period == "period1" ~ sviral1,
+            period == "period2" ~ sviral3,
+            period == "period3" ~ sviral5)) %>%
+  dplyr::select(-c(bviral0:sviral6)) %>%
+  mutate(bloodVL_change = bloodVL_before - bloodVL_after,
+         skinVL_change = skinVL_before - skinVL_after) %>%
+  pivot_longer(cols = c(bloodVL_before:skinVL_after),
+                          names_to = c(".value", "timepoint"),
+                          names_sep = "_") %>%
+  mutate(timepoint = ifelse(timepoint == "before", 0, 4)) %>%
+  mutate(treatment = factor(treatment, levels = c("Pill A", "Gel B", "Gel C")))
+
+#write.csv(baseline_long, "baseline_longformat.csv")
+
+endpoints <- read.csv("endpoints.csv")
+
+overall_endpoints <- endpoints %>%
+  pivot_longer(cols = period1:period3,
+               names_to = "period",
+               values_to = "treatment") %>%
+  mutate(
+    AE_pillA_total = rowSums(select(., starts_with("AE_pillA")), na.rm = TRUE),
+    AE_gelB_total = rowSums(select(., starts_with("AE_gelB")), na.rm = TRUE),
+    AE_gelC_total = rowSums(select(., starts_with("AE_gelC")), na.rm = TRUE),
+    Adhere_pillA_total = rowSums(select(., starts_with("Adhere_pillA")), na.rm = TRUE),
+    Adhere_gelB_total = rowSums(select(., starts_with("Adhere_gelB")), na.rm = TRUE),
+    Adhere_gelC_total = rowSums(select(., starts_with("Adhere_gelC")), na.rm = TRUE),
+    overall_safety = case_when(
+      treatment == "Pill A" ~ factor(ifelse(AE_pillA_total > 0, 1, 0)),
+      treatment == "Gel B" ~ factor(ifelse(AE_gelB_total > 0, 1, 0)),
+      treatment == "Gel C" ~ factor(ifelse(AE_gelC_total > 0, 1, 0))),
+    overall_adhere = case_when(
+      treatment == "Pill A" ~ Adhere_pillA_total,
+      treatment == "Gel B" ~ Adhere_gelB_total,
+      treatment == "Gel C" ~ Adhere_gelC_total)) %>%
+  dplyr::select(-c(AE_pillA_week1:Adhere_gelC_week4), -c(AE_pillA_total:Adhere_gelC_total))
+
+merged <- baseline_long %>%
+  filter(timepoint == 0) %>%
+  dplyr::select(-timepoint) %>% 
+  rename(baseline_bloodVL = bloodVL,
+         baseline_skinVL = skinVL) %>%
+  left_join(overall_endpoints %>% dplyr::select(-treatment), by = c("ptid", "period")) %>%
+  mutate(overall_safety = factor(ifelse(overall_safety == 1, "Adverse Event", "No Adverse Event"), 
+         levels = c("No Adverse Event", "Adverse Event")))
+
+baseline_long <- baseline_long %>%
+  left_join(overall_endpoints %>% dplyr::select(-treatment), by = c("ptid", "period"))
+
+```
+
+```{r, fig.pos = 'H', results = 'asis', eval = FALSE}
+
+baseline_by_seq <- baseline %>%
+  dplyr::select(age:gender, seq) %>%
+  tbl_summary(
+    by = seq,
+    statistic = list(
+      all_continuous() ~ "{mean} ({sd}) \n[{min}, {max}]",
+      all_categorical() ~ "{n} ({p}%)"),
+    label = list(
+      age ~ "Age (years)",
+      race ~ "Race",
+      gender ~ "Female")) %>%
+  add_p() %>%
+  add_overall() %>%
+  bold_labels() %>%
+  modify_caption("Baseline Characteristics")
+
+baseline %>%
+  dplyr::select(age:gender) %>%
+  tbl_summary(
+    statistic = list(
+      all_continuous() ~ "{mean} ({sd}) \n[{min}, {max}]",
+      all_categorical() ~ "{n} ({p}%)"),
+    label = list(
+      age ~ "Age (years)",
+      race ~ "Race",
+      gender ~ "Female")) %>%
+  add_overall() %>%
+  bold_labels() %>%
+  modify_caption("**Baseline Characteristics**")
+
+```
+
+>
+
+**Figure 4: Blood Viral Load Change by Treatment and Sequence**. Pill A has the most consistent reduction in blood viral load, with all patients being under 50 by week 4. 
+
+> 
+
+```{r}
+
+# EDA: Blood VL
+
+ggplot(baseline_long) +
+  geom_line(aes(x = timepoint, y = bloodVL, group = ptid, color = seq), alpha = 0.5) +
+  facet_wrap(~ treatment) +
+  theme_bw() +
+  labs(x = "Week in Study", y = "Blood Viral Load", color = "Sequence")
+
+# ggplot(merged) +
+#   geom_point(aes(y = bloodVL_change, x = overall_adhere, color = seq)) +
+#   facet_wrap(~ overall_safety + treatment) +
+#   theme_bw() +
+#   labs(x = "Overall Adherence", y = "Change in Blood PK", color = "Sequence")
+
+```
+
+\newpage
+
+**Figure 5: Skin Viral Load Change by Treatment and Sequence**. Pill A again has the most consistent reduction in blood viral load, with all patients being under 100 by week 4. 
+
+>
+
+```{r}
+
+# EDA: Skin VL
+
+ggplot(baseline_long) +
+  geom_line(aes(x = timepoint, y = skinVL, group = ptid, color = seq), alpha = 0.5) +
+  facet_wrap(~ treatment) +
+  theme_bw() +
+  labs(x = "Week in Study", y = "Skin Viral Load", color = "Sequence")
+
+# ggplot(merged) +
+#   geom_point(aes(y = skinVL_change, x = overall_adhere, color = seq)) +
+#   facet_wrap(~ overall_safety + treatment) +
+#   theme_bw() +
+#   labs(x = "Overall Adherence", y = "Change in Skin PK", color = "Sequence")
+
+```
+
+
+```{r}
+
+# Safety Mixed Models
+  
+# model_large_blood_safety <- lmer(bloodVL_change ~ treatment + overall_safety + sequence_ind +
+#                       period + baseline_bloodVL + (1 | ptid),
+#               data = merged)
+
+model_blood_safety <- lmer(bloodVL_change ~ treatment + overall_safety + period + 
+                             baseline_bloodVL + (1 | ptid), 
+                           data = merged)
+
+# anova(model_blood_safety, model_large_blood_safety)
+# summary(model_blood_safety)
+
+
+# model_large_skin_safety <- lmer(skinVL_change ~ treatment + overall_safety + sequence_ind +
+#                       period + (1 | ptid),
+#               data = merged)
+
+model_skin_safety <- lmer(skinVL_change ~ treatment + overall_safety + period + 
+                            baseline_skinVL + (1 | ptid),
+                          data = merged)
+
+# anova(model_skin_safety, model_large_skin_safety)
+# summary(model_skin_safety)
+
+```
+
+>
+
+**Table 3: Model Results Examining Change in Blood and Skin Viral Loads with Adverse Events**. Change in viral load (baseline minus end of period) is modeled by treatment group, adverse event status, study period, and baseline viral load. Results show beta coefficients, 95% confidence intervals, and p-values for each predictor. All predictors in this model, except for period, were statistically significant. 
+
+```{r}
+
+tbl_merge(
+  tbls = list(
+    tbl_regression(
+  model_blood_safety,
+  intercept = TRUE,
+  estimate_fun = function(x) style_number(x, digits = 1)) %>%
+  modify_table_body(~.x %>% 
+      mutate(label = case_when(
+          label == "(Intercept)" ~ "Intercept",
+          label == "Gel B" ~ "Gel B vs Pill A",
+          label == "Gel C" ~ "Gel C vs Pill A",
+          label == "period2" ~ "Period 2 vs Period 1",
+          label == "period3" ~ "Period 3 vs Period 1",
+          label == "treatment" ~ "Treatment",  # Remove header
+          label == "period" ~ "Period",      # Remove header
+          label == "Pill A" ~ NA_character_,
+          label == "period1" ~ NA_character_,
+          label == "No Adverse Event" ~ NA_character_,
+          label == "overall_adhere" ~ "Additional Day of Adherence",
+          label == "overall_safety" ~ "Adverse Event",
+          label == "baseline_bloodVL" ~ "Baseline Blood VL",
+          TRUE ~ label)) %>%
+      filter(!is.na(label))) %>%
+  modify_header(label ~ "**Comparison**", estimate ~ "**Beta**") %>%
+  bold_p(t = 0.05),
+  tbl_regression(
+  model_skin_safety,
+  intercept = TRUE,
+  estimate_fun = function(x) style_number(x, digits = 1)) %>%
+  modify_table_body(~.x %>% 
+      mutate(label = case_when(
+          label == "(Intercept)" ~ "Intercept",
+          label == "Gel B" ~ "Gel B vs Pill A",
+          label == "Gel C" ~ "Gel C vs Pill A",
+          label == "period2" ~ "Period 2 vs Period 1",
+          label == "period3" ~ "Period 3 vs Period 1",
+          label == "treatment" ~ "Treatment",  # Remove header
+          label == "period" ~ "Period",      # Remove header
+          label == "Pill A" ~ NA_character_,
+          label == "period1" ~ NA_character_,
+          label == "No Adverse Event" ~ NA_character_,
+          label == "overall_adhere" ~ "Additional Day of Adherence",
+          label == "overall_safety" ~ "Adverse Event",
+          label == "baseline_skinVL" ~ "Baseline Skin VL",
+          TRUE ~ label)) %>%
+      filter(!is.na(label))) %>%
+  modify_header(label ~ "**Comparison**", estimate ~ "**Beta**") %>%
+  bold_p(t = 0.05)),
+  tab_spanner = c("**Blood Viral Load**", 
+                  "**Skin Viral Load**")) %>% 
+  bold_labels() %>% 
+  as_kable()
+#  modify_caption("Linear mixed-effects model results examining change in blood and skin viral loads (baseline minus end of period) by treatment group, adverse event status, study period, and baseline viral load. Results show beta coefficients, 95% confidence intervals, and p-values for each predictor.")
+
+```
+
+
+```{r, include = FALSE}
+
+# Model Diagnostics: Blood VL
+
+resid_scaled <- residuals(model_blood_safety, scaled = TRUE)
+fitted_vals <- fitted(model_blood_safety)
+random_intercepts <- ranef(model_blood_safety)$ptid[, 1]
+model_data <- model_blood_safety@frame
+
+# Plot 1: Q-Q Plot for Scaled Residuals with confidence bands
+p1 <- ggplot(data.frame(resid = resid_scaled), aes(sample = resid)) +
+  stat_qq(alpha = 0.5) +
+  stat_qq_line(color = "red", linewidth = 1) +
+  labs(title = "Q-Q Plot: Scaled Residuals",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 2: Histogram of Scaled Residuals with rug
+p2 <- ggplot(data.frame(resid = resid_scaled), aes(x = resid)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, 
+                 fill = "skyblue", color = "black", alpha = 0.7) +
+  geom_density(color = "blue", linewidth = 1) +
+  stat_function(fun = dnorm, args = list(mean = 0, sd = 1), 
+                color = "red", linewidth = 1, linetype = "dashed") +
+  geom_rug(alpha = 0.3) +
+  labs(title = "Histogram: Scaled Residuals",
+       x = "Scaled Residuals",
+       y = "Density",
+       caption = "Red line = Normal(0,1), Blue line = Kernel density") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 3: Q-Q Plot for Random Intercepts
+p3 <- ggplot(data.frame(re = random_intercepts), aes(sample = re)) +
+  stat_qq(alpha = 0.5) +
+  stat_qq_line(color = "red", linewidth = 1) +
+  labs(title = "Q-Q Plot: Random Intercepts",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 4: Histogram of Random Intercepts with rug
+p4 <- ggplot(data.frame(re = random_intercepts), aes(x = re)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 20, 
+                 fill = "lightgreen", color = "black", alpha = 0.7) +
+  geom_density(color = "darkgreen", linewidth = 1) +
+  stat_function(fun = dnorm, 
+                args = list(mean = 0, sd = sd(random_intercepts)), 
+                color = "red", linewidth = 1, linetype = "dashed") +
+  geom_rug(alpha = 0.3) +
+  labs(title = "Histogram: Random Intercepts",
+       x = "Random Intercepts",
+       y = "Density",
+       caption = "Red line = Normal fit, Green line = Kernel density") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 5: Residuals vs. Fitted Values with jitter
+p5 <- ggplot(data.frame(fitted = fitted_vals, resid = resid_scaled), 
+             aes(x = fitted, y = resid)) +
+  geom_point(alpha = 0.5, position = position_jitter(width = 0.5, height = 0)) +
+  geom_hline(yintercept = 0, color = "red", linetype = "dashed", linewidth = 1) +
+  #geom_smooth(se = TRUE, color = "blue", method = "loess", linewidth = 1) +
+  labs(title = "Residuals vs. Fitted Values",
+       x = "Fitted Values",
+       y = "Scaled Residuals") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 6: Residuals by Treatment with individual points
+p6 <- ggplot(data.frame(treatment = model_data$treatment, 
+                        resid = resid_scaled),
+             aes(x = treatment, y = resid)) +
+  geom_boxplot(fill = "lightblue", alpha = 0.7, outlier.shape = NA) +
+  #geom_jitter(width = 0.2, alpha = 0.3, color = "darkblue") +
+  geom_hline(yintercept = 0, color = "red", linetype = "dashed", linewidth = 1) +
+  labs(title = "Residuals by Treatment",
+       x = "Treatment",
+       y = "Scaled Residuals") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Display all plots
+grid.arrange(p1, p2, p3, p4, p5, p6, ncol = 2)
+
+```
+
+
+
+```{r, include = FALSE}
+
+# Model Diagnostics: Skin VL
+
+resid_scaled <- residuals(model_skin_safety, scaled = TRUE)
+fitted_vals <- fitted(model_skin_safety)
+random_intercepts <- ranef(model_skin_safety)$ptid[, 1]
+model_data <- model_skin_safety@frame
+
+# Plot 1: Q-Q Plot for Scaled Residuals with confidence bands
+p1 <- ggplot(data.frame(resid = resid_scaled), aes(sample = resid)) +
+  stat_qq(alpha = 0.5) +
+  stat_qq_line(color = "red", linewidth = 1) +
+  labs(title = "Q-Q Plot: Scaled Residuals",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 2: Histogram of Scaled Residuals with rug
+p2 <- ggplot(data.frame(resid = resid_scaled), aes(x = resid)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, 
+                 fill = "skyblue", color = "black", alpha = 0.7) +
+  geom_density(color = "blue", linewidth = 1) +
+  stat_function(fun = dnorm, args = list(mean = 0, sd = 1), 
+                color = "red", linewidth = 1, linetype = "dashed") +
+  geom_rug(alpha = 0.3) +
+  labs(title = "Histogram: Scaled Residuals",
+       x = "Scaled Residuals",
+       y = "Density",
+       caption = "Red line = Normal(0,1), Blue line = Kernel density") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 3: Q-Q Plot for Random Intercepts
+p3 <- ggplot(data.frame(re = random_intercepts), aes(sample = re)) +
+  stat_qq(alpha = 0.5) +
+  stat_qq_line(color = "red", linewidth = 1) +
+  labs(title = "Q-Q Plot: Random Intercepts",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 4: Histogram of Random Intercepts with rug
+p4 <- ggplot(data.frame(re = random_intercepts), aes(x = re)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 20, 
+                 fill = "lightgreen", color = "black", alpha = 0.7) +
+  geom_density(color = "darkgreen", linewidth = 1) +
+  stat_function(fun = dnorm, 
+                args = list(mean = 0, sd = sd(random_intercepts)), 
+                color = "red", linewidth = 1, linetype = "dashed") +
+  geom_rug(alpha = 0.3) +
+  labs(title = "Histogram: Random Intercepts",
+       x = "Random Intercepts",
+       y = "Density",
+       caption = "Red line = Normal fit, Green line = Kernel density") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 5: Residuals vs. Fitted Values with jitter
+p5 <- ggplot(data.frame(fitted = fitted_vals, resid = resid_scaled), 
+             aes(x = fitted, y = resid)) +
+  geom_point(alpha = 0.5, position = position_jitter(width = 0.5, height = 0)) +
+  geom_hline(yintercept = 0, color = "red", linetype = "dashed", linewidth = 1) +
+  #geom_smooth(se = TRUE, color = "blue", method = "loess", linewidth = 1) +
+  labs(title = "Residuals vs. Fitted Values",
+       x = "Fitted Values",
+       y = "Scaled Residuals") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 6: Residuals by Treatment with individual points
+p6 <- ggplot(data.frame(treatment = model_data$treatment, 
+                        resid = resid_scaled),
+             aes(x = treatment, y = resid)) +
+  geom_boxplot(fill = "lightblue", alpha = 0.7, outlier.shape = NA) +
+  #geom_jitter(width = 0.2, alpha = 0.3, color = "darkblue") +
+  geom_hline(yintercept = 0, color = "red", linetype = "dashed", linewidth = 1) +
+  labs(title = "Residuals by Treatment",
+       x = "Treatment",
+       y = "Scaled Residuals") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Display all plots
+grid.arrange(p1, p2, p3, p4, p5, p6, ncol = 2)
+
+```
+
+
+```{r}
+
+# Adherence Mixed Models
+
+# model_large_blood_adherence <- lmer(bloodVL_change ~ treatment + overall_adhere + sequence_ind +
+#                       period + baseline_bloodVL + (1 | ptid),
+#               data = merged)
+
+model_blood_adherence <- lmer(bloodVL_change ~ treatment + overall_adhere + 
+                                period + baseline_bloodVL + (1 | ptid),
+                              data = merged)
+# anova(model_blood_adherence, model_large_blood_adherence)
+# summary(model_blood_adherence)
+
+# model_large_skin_adherence <- lmer(skinVL_change ~ treatment + overall_adhere + sequence_ind +
+#                       period + (1 | ptid),
+#               data = merged)
+
+model_skin_adherence <- lmer(skinVL_change ~ treatment + overall_adhere + 
+                               period + baseline_skinVL + (1 | ptid),
+                             data = merged)
+# anova(model_skin_adherence, model_large_skin_adherence)
+# summary(model_skin_adherence)
+
+```
+
+\newpage 
+
+**Table 4: Model Results Examining Change in Blood and Skin Viral Loads with Cumulative Adherence**. Change in viral load (baseline minus end of period) is modeled by treatment group, cumulative adherence, study period, and baseline viral load. Results show beta coefficients, 95% confidence intervals, and p-values for each predictor. All predictors in this model, except for period, were statistically significant. 
+
+```{r}
+
+tbl_merge(
+  tbls = list(
+    tbl_regression(
+  model_blood_adherence,
+  intercept = TRUE,
+  estimate_fun = function(x) style_number(x, digits = 1)) %>%
+  modify_table_body(~.x %>% 
+      mutate(label = case_when(
+          label == "(Intercept)" ~ "Intercept",
+          label == "Gel B" ~ "Gel B vs Pill A",
+          label == "Gel C" ~ "Gel C vs Pill A",
+          label == "period2" ~ "Period 2 vs Period 1",
+          label == "period3" ~ "Period 3 vs Period 1",
+          label == "treatment" ~ "Treatment",  # Remove header
+          label == "period" ~ "Period",      # Remove header
+          label == "Pill A" ~ NA_character_,
+          label == "period1" ~ NA_character_,
+          label == "No Adverse Event" ~ NA_character_,
+          label == "overall_adhere" ~ "Additional Day of Adherence",
+          label == "overall_safety" ~ "Adverse Event",
+          label == "baseline_bloodVL" ~ "Baseline Blood VL",
+          TRUE ~ label)) %>%
+      filter(!is.na(label))) %>%
+  modify_header(label ~ "**Comparison**", estimate ~ "**Beta**") %>%
+  bold_p(t = 0.05),
+  tbl_regression(
+  model_skin_adherence,
+  intercept = TRUE,
+  estimate_fun = function(x) style_number(x, digits = 1)) %>%
+  modify_table_body(~.x %>% 
+      mutate(label = case_when(
+          label == "(Intercept)" ~ "Intercept",
+          label == "Gel B" ~ "Gel B vs Pill A",
+          label == "Gel C" ~ "Gel C vs Pill A",
+          label == "period2" ~ "Period 2 vs Period 1",
+          label == "period3" ~ "Period 3 vs Period 1",
+          label == "treatment" ~ "Treatment",  # Remove header
+          label == "period" ~ "Period",      # Remove header
+          label == "Pill A" ~ NA_character_,
+          label == "period1" ~ NA_character_,
+          label == "No Adverse Event" ~ NA_character_,
+          label == "overall_adhere" ~ "Additional Day of Adherence",
+          label == "overall_safety" ~ "Adverse Event",
+          label == "baseline_skinVL" ~ "Baseline Skin VL",
+          TRUE ~ label)) %>%
+      filter(!is.na(label))) %>%
+  modify_header(label ~ "**Comparison**", estimate ~ "**Beta**") %>%
+  bold_p(t = 0.05)),
+  tab_spanner = c("**Blood Viral Load**", 
+                  "**Skin Viral Load**")) %>% 
+  bold_labels() %>% 
+  as_kable()
+#   modify_caption("Linear mixed-effects model results examining change in blood and skin viral loads (baseline minus end of period) by treatment group, adverse event status, study period, and baseline viral load. Results show beta coefficients, 95% confidence intervals, and p-values for each predictor.")
+
+```
+
+
+```{r, include = FALSE}
+
+# Model Diagnostics: Blood VL
+  
+resid_scaled <- residuals(model_blood_adherence, scaled = TRUE)
+fitted_vals <- fitted(model_blood_adherence)
+random_intercepts <- ranef(model_blood_adherence)$ptid[, 1]
+model_data <- model_blood_adherence@frame
+
+# Plot 1: Q-Q Plot for Scaled Residuals with confidence bands
+p1 <- ggplot(data.frame(resid = resid_scaled), aes(sample = resid)) +
+  stat_qq(alpha = 0.5) +
+  stat_qq_line(color = "red", linewidth = 1) +
+  labs(title = "Q-Q Plot: Scaled Residuals",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 2: Histogram of Scaled Residuals with rug
+p2 <- ggplot(data.frame(resid = resid_scaled), aes(x = resid)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, 
+                 fill = "skyblue", color = "black", alpha = 0.7) +
+  geom_density(color = "blue", linewidth = 1) +
+  stat_function(fun = dnorm, args = list(mean = 0, sd = 1), 
+                color = "red", linewidth = 1, linetype = "dashed") +
+  geom_rug(alpha = 0.3) +
+  labs(title = "Histogram: Scaled Residuals",
+       x = "Scaled Residuals",
+       y = "Density",
+       caption = "Red line = Normal(0,1), Blue line = Kernel density") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 3: Q-Q Plot for Random Intercepts
+p3 <- ggplot(data.frame(re = random_intercepts), aes(sample = re)) +
+  stat_qq(alpha = 0.5) +
+  stat_qq_line(color = "red", linewidth = 1) +
+  labs(title = "Q-Q Plot: Random Intercepts",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 4: Histogram of Random Intercepts with rug
+p4 <- ggplot(data.frame(re = random_intercepts), aes(x = re)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 20, 
+                 fill = "lightgreen", color = "black", alpha = 0.7) +
+  geom_density(color = "darkgreen", linewidth = 1) +
+  stat_function(fun = dnorm, 
+                args = list(mean = 0, sd = sd(random_intercepts)), 
+                color = "red", linewidth = 1, linetype = "dashed") +
+  geom_rug(alpha = 0.3) +
+  labs(title = "Histogram: Random Intercepts",
+       x = "Random Intercepts",
+       y = "Density",
+       caption = "Red line = Normal fit, Green line = Kernel density") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 5: Residuals vs. Fitted Values with jitter
+p5 <- ggplot(data.frame(fitted = fitted_vals, resid = resid_scaled), 
+             aes(x = fitted, y = resid)) +
+  geom_point(alpha = 0.5, position = position_jitter(width = 0.5, height = 0)) +
+  geom_hline(yintercept = 0, color = "red", linetype = "dashed", linewidth = 1) +
+  #geom_smooth(se = TRUE, color = "blue", method = "loess", linewidth = 1) +
+  labs(title = "Residuals vs. Fitted Values",
+       x = "Fitted Values",
+       y = "Scaled Residuals") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 6: Residuals by Treatment with individual points
+p6 <- ggplot(data.frame(treatment = model_data$treatment, 
+                        resid = resid_scaled),
+             aes(x = treatment, y = resid)) +
+  geom_boxplot(fill = "lightblue", alpha = 0.7, outlier.shape = NA) +
+  #geom_jitter(width = 0.2, alpha = 0.3, color = "darkblue") +
+  geom_hline(yintercept = 0, color = "red", linetype = "dashed", linewidth = 1) +
+  labs(title = "Residuals by Treatment",
+       x = "Treatment",
+       y = "Scaled Residuals") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Display all plots
+grid.arrange(p1, p2, p3, p4, p5, p6, ncol = 2)
+
+```
+
+```{r, eval = FALSE, message = FALSE, include = FALSE}
+
+# Model Diagnostics: Skin VL
+  
+resid_scaled <- residuals(model_skin_adherence, scaled = TRUE)
+fitted_vals <- fitted(model_skin_adherence)
+random_intercepts <- ranef(model_skin_adherence)$ptid[, 1]
+model_data <- model_skin_adherence@frame
+
+# Plot 1: Q-Q Plot for Scaled Residuals with confidence bands
+p1 <- ggplot(data.frame(resid = resid_scaled), aes(sample = resid)) +
+  stat_qq(alpha = 0.5) +
+  stat_qq_line(color = "red", linewidth = 1) +
+  labs(title = "Q-Q Plot: Scaled Residuals",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 2: Histogram of Scaled Residuals with rug
+p2 <- ggplot(data.frame(resid = resid_scaled), aes(x = resid)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, 
+                 fill = "skyblue", color = "black", alpha = 0.7) +
+  geom_density(color = "blue", linewidth = 1) +
+  stat_function(fun = dnorm, args = list(mean = 0, sd = 1), 
+                color = "red", linewidth = 1, linetype = "dashed") +
+  geom_rug(alpha = 0.3) +
+  labs(title = "Histogram: Scaled Residuals",
+       x = "Scaled Residuals",
+       y = "Density",
+       caption = "Red line = Normal(0,1), Blue line = Kernel density") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 3: Q-Q Plot for Random Intercepts
+p3 <- ggplot(data.frame(re = random_intercepts), aes(sample = re)) +
+  stat_qq(alpha = 0.5) +
+  stat_qq_line(color = "red", linewidth = 1) +
+  labs(title = "Q-Q Plot: Random Intercepts",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 4: Histogram of Random Intercepts with rug
+p4 <- ggplot(data.frame(re = random_intercepts), aes(x = re)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 20, 
+                 fill = "lightgreen", color = "black", alpha = 0.7) +
+  geom_density(color = "darkgreen", linewidth = 1) +
+  stat_function(fun = dnorm, 
+                args = list(mean = 0, sd = sd(random_intercepts)), 
+                color = "red", linewidth = 1, linetype = "dashed") +
+  geom_rug(alpha = 0.3) +
+  labs(title = "Histogram: Random Intercepts",
+       x = "Random Intercepts",
+       y = "Density",
+       caption = "Red line = Normal fit, Green line = Kernel density") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 5: Residuals vs. Fitted Values with jitter
+p5 <- ggplot(data.frame(fitted = fitted_vals, resid = resid_scaled), 
+             aes(x = fitted, y = resid)) +
+  geom_point(alpha = 0.5, position = position_jitter(width = 0.5, height = 0)) +
+  geom_hline(yintercept = 0, color = "red", linetype = "dashed", linewidth = 1) +
+  #geom_smooth(se = TRUE, color = "blue", method = "loess", linewidth = 1) +
+  labs(title = "Residuals vs. Fitted Values",
+       x = "Fitted Values",
+       y = "Scaled Residuals") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Plot 6: Residuals by Treatment with individual points
+p6 <- ggplot(data.frame(treatment = model_data$treatment, 
+                        resid = resid_scaled),
+             aes(x = treatment, y = resid)) +
+  geom_boxplot(fill = "lightblue", alpha = 0.7, outlier.shape = NA) +
+  #geom_jitter(width = 0.2, alpha = 0.3, color = "darkblue") +
+  geom_hline(yintercept = 0, color = "red", linetype = "dashed", linewidth = 1) +
+  labs(title = "Residuals by Treatment",
+       x = "Treatment",
+       y = "Scaled Residuals") +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+# Display all plots
+grid.arrange(p1, p2, p3, p4, p5, p6, ncol = 2)
+
+```
+
+```{r, message = FALSE, include = FALSE}
+
+# RESULTS 3.4 BEGINS (Secondary Goal 2)
+
+# Adding product used and regimen to new df
+
+ad_next <- ad %>%
+  mutate(
+    regimen = case_when(
+      treatment == "Pill A" ~ "once",
+      treatment == "Gel B"  ~ "three",
+      treatment == "Gel C"  ~ "once"),
+    regimen = factor(regimen), 
+    product = case_when(
+      treatment == "Pill A" ~ "Pill",
+      treatment == "Gel B"  ~ "Gel",
+      treatment == "Gel C"  ~ "Gel"), 
+    product = factor(product))
+
+```
+
+```{r, include = FALSE}
+
+# Plots to examine interaction terms
+
+# Gender
+agg <- ad_next %>%
+  group_by(ptid, gender, age, race, product, regimen) %>%
+  summarise(mean_adherence = mean(adherence), .groups = "drop") %>% 
+  mutate(gender = factor(gender, levels = c(0, 1),
+                    labels = c("Male", "Female")))
+
+p1 <- ggplot(agg, aes(x = product, y = mean_adherence, color = gender)) +
+  geom_boxplot() +
+  labs(title = "Adherence by Gender and Product", 
+       y = "Average adherence", x = "Product") +
+  theme_minimal()
+
+p2 <- ggplot(agg, aes(x = regimen, y = mean_adherence, color = gender)) +
+  geom_boxplot() +
+  labs(title = "Adherence by Gender and Regimen", 
+       y = "Average adherence", x = "Regimen") +
+  theme_minimal()
+
+grid.arrange(p1, p2, ncol = 2)
+
+
+# Age
+
+p3 <- ggplot(agg, aes(x = product, y = mean_adherence, color = race)) +
+  geom_boxplot() +
+  labs(title = "Adherence by Race and Product", 
+       y = "Average adherence", x = "Product") +
+  theme_minimal()
+
+p4 <- ggplot(agg, aes(x = regimen, y = mean_adherence, color = race)) +
+  geom_boxplot() +
+  labs(title = "Adherence by Race and Regimen", 
+       y = "Average adherence", x = "Regimen") +
+  theme_minimal()
+
+grid.arrange(p3, p4, ncol = 2)
+
+```
+
+```{r, message = FALSE, include = FALSE}
+
+age_prod <- ggplot(ad_next, aes(x = age, y = adherence, color = product, fill = product)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth(method = "lm") +
+  theme_minimal() +
+  labs(title = "Adherence vs Age by Product",
+       x = "Age",
+       y = "Adherence (days)")
+
+age_reg <- ggplot(ad_next, aes(x = age, y = adherence, color = regimen, fill = regimen)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth(method = "lm",) +
+  theme_minimal() +
+  labs(title = "Adherence vs Age by Regimen",
+       x = "Age",
+       y = "Adherence (days)")
+
+grid.arrange(age_prod, age_reg, ncol = 2)
+
+```
+
+
+```{r, include = FALSE, message = FALSE}
+
+# Centering age to help models converge
+ad_next <- ad_next %>%
+  mutate(age_c = age - mean(age, na.rm = TRUE), 
+         gender = factor(gender, levels = c(0, 1),
+                    labels = c("Male", "Female")))
+
+# Including interaction terms
+glmm_demos <- glmer(
+  cbind(adherent, nonadherent) ~ age_c*product + gender*product + race*product + 
+                   age_c*regimen + gender*regimen + race*regimen +  
+                   period + week + (1 | ptid),
+  family = binomial(link = "logit"),
+  control = glmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 2e5)), 
+  data = ad_next)
+# summary(glmm_demos)
+
+# Without interaction terms
+glmm_demos_reduced <- glmer(
+  cbind(adherent, nonadherent) ~ age_c + gender + race + regimen + product +  
+                   period + week + (1 | ptid),
+  family = binomial(link = "logit"),
+  control = glmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 2e5)), 
+  data = ad_next)
+# summary(glmm_demos_reduced)
+
+```
+
+```{r, message = FALSE, include = FALSE}
+
+glmm_demo_table <- tbl_regression(
+  glmm_demos,
+  exponentiate = TRUE,
+  label = list(
+    week ~ "Week",
+    period ~ "Period", 
+    age_c ~ "Age", 
+    gender ~ "Gender", 
+    race ~ "Race", 
+    regimen ~ "Regimen", 
+    product ~ "Product")) %>%
+  bold_p() %>%
+  bold_labels() %>% 
+  modify_caption("**Interaction Results of Demographic Variables on Adherence**")
+
+glmm_demo_table %>% as_gt()
+# gtsave(gt_demo_table, "results/glmm_demo_results.png")
+
+```
+
+>
+
+**Table 5: Model Results for the Main Effects of Demographic, Product, and Regimen Variables on Adherence**. Age was the only demographic variable with a statistically significant impact on medication adherence. Regimen and product were also statistically significant predictors of adherence, confirming that pill medications and once per day regimens have a greater odds of individual adherence. Finally, a decreased odds of adherence over time is still present when controlling for these variables.  
+
+```{r}
+
+glmm_demo_reduced_table <- tbl_regression(
+  glmm_demos_reduced,
+  exponentiate = TRUE,
+  label = list(
+    week ~ "Week",
+    period ~ "Period", 
+    age_c ~ "Age", 
+    gender ~ "Gender", 
+    race ~ "Race", 
+    regimen ~ "Regimen", 
+    product ~ "Product")) %>%
+  bold_p() %>%
+  bold_labels()
+#  modify_caption("**Main Effect Results of Demographic Variables on Adherence**")
+
+glmm_demo_reduced_table %>% as_kable()
+
+```
+
+```{r, eval = FALSE, include = FALSE, message = FALSE}
+
+# Model Diagnostics
+sim_demos <- simulateResiduals(fittedModel = glmm_demos_reduced)
+plot(sim_demos)
+
+```
+

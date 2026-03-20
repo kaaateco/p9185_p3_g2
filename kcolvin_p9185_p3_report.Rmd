@@ -1,0 +1,295 @@
+---
+title: "P9185 - Project 3: A Longitudinal Analysis of DAR-0100A Dosage Effects on Memory in Schizophrenia Patients"
+author: "Kate Colvin"
+date: "March 19th, 2026"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+
+knitr::opts_chunk$set(echo = FALSE)
+
+library(readr)
+library(tidyverse)
+library(moments)
+library(naniar)
+library(gtsummary)
+library(gt)
+library(nlme)
+library(kableExtra)
+library(ggplot2)
+library(mice)
+
+```
+
+# I. Introduction
+
+Individuals with schizophrenia often struggle with cognitive deficits, including poor working memory and attention span. While some effects of schizophrenia are already well-managed by drugs, memory loss is currently a major area of unmet need. DAR-0100A is a selective agonist that has shown initial promise in improving memory in those with schizophrenia by stimulating dopamine-1 receptors in the brain. To further investigate the use of DAR-0100A as a treatment option for patients, a randomized trial was conducted, with a key goal being to discern differential treatment effects by dosage amount over time. 
+
+This trial recruited 47 clinically stable schizophrenia patients and randomized patients to three treatment groups: 1) high dose (15mg) DAR-0100A; 2) low dose (0.5mg) DAR-0100A; and 3) placebo treatment (saline). This trial was conducted over 90 days, where several rounds of treatment were administered and cognitive assessments were made in an inpatient clinic. On day 0, prior to first treatment, patients were administered a cognitive assessment and given an initial memory score. Patients were then given their assigned treatment for 5 days, and on day 5 were once again administered a cognitive assessment. For 10 days, up until day 15, treatment was paused, and then administered again on days 15 through 19. On day 19, another cognitive assessment was administered, and patients were discharged from the inpatient portion of the trial. Finally, on day 90, patient follow-up was conducted to complete a final assessment of cognitive scores. 
+
+In this analysis, we test several linear mixed-model (LMM) approaches to best model the effects of DAR-0100A on patient memory score in a longitudinal setting, including evaluating individual patient residual correlation over time. One challenge of this trial was patient loss to follow-up, so we employed several methods to evaluate and account for data missingness and performed a sensitivity analysis to check the robustness of our results.  
+
+
+# II. Methods
+
+We conducted an exploratory data analysis to assess the distributions of the composite memory scores and potential covariates (treatment group, age, and gender) and to evaluate trends in these variables over time. Summary statistics and visualizations were used to examine within- and between-subject variability in memory scores across study days and treatment groups. The missingness pattern was investigated over time and by treatment group, and dropout patterns were characterized to assess potential systematic, non-random differences in follow-up. Additionally, we conducted Little’s Test of Missing Completely at Random (MCAR) to attempt to rule out this mechanism. 
+
+To estimate the treatment effects at days 5, 19, and 90, and to assess whether the treatment effects differed over time, we tested several linear mixed-effects models (LMMs), which allowed us to account for subject-specific variability in the data. Fixed effects included treatment group, time (treated as a categorical variable corresponding to study days), age, and gender. Age and gender were chosen as demographic variables based on their previously established association with schizophrenia outcomes and treatment response patterns. 
+
+Since the data were longitudinal, we initially compared two models: 1) A standard LMM assuming time-independent residual errors; and 2) A LMM using a continuous-time AR(1) residual correlation structure, to account for potential time-dependence between repeated measures. The results of these models were compared using a likelihood ratio test, and the most appropriate covariance structure was chosen for the rest of the analysis based on these results. Both models were specified as below: 
+
+$$
+Y_{ij} = \beta_0 + \beta_1 \text{Treatment}_{i} + \beta_2 \text{Day}_{j} 
+       + \beta_3 (\text{Treatment}_{i} \times \text{Day}_{j})
+       + \beta_4 \text{Age}_{i} + \beta_5 \text{Gender}_{i} + b_i + \epsilon_{ij}
+$$
+$$
+b_i \sim \mathcal{N}(0, \sigma_b^2) \quad \quad \epsilon_{ij} \sim \mathcal{N}(0, \sigma^2)
+$$
+$$
+\textbf{Standard LMM: } \text{Cov}(\epsilon_{ij}, \epsilon_{ik}) = 0, \quad j \neq k \quad\quad
+\textbf{CAR(1) LMM: } \text{Cov}(\epsilon_{ij}, \epsilon_{ik}) = \sigma^2 \phi^{|t_{ij}-t_{ik}|} , \quad |\phi|<1
+$$
+
+To assess whether treatment effects varied over time, models were fit both with and without a treatment by time interaction term. The usefulness of the interaction term in improving model fit was evaluated using a likelihood ratio test, and the most appropriate model was chosen for the rest of the analysis. Missing data were addressed based on the results of our earlier analyses. We chose to implement multiple imputation by chained equations, and refit the chosen model above with this fully imputed data. A key goal of these models was to test if the treatment by time interaction term was significant; $H_0: \beta_3 = 0$ versus $H_A: \beta_3 \ne 0$. 
+
+Finally, we used the delta-shift method after imputation to perform a sensitivity analysis. The delta-shift method modifies our imputed values by a constant to account for potential systematic shifts in our dataset after imputation, which could happen if there's a deviation from our missingness assumption. We added shifts and refit our models to variables that were deemed significant in our initial modeling results. These new results from the multiple shifted models were then compared to our primary results to assess the robustness of our results to several different scenarios where our imputed results may vary from what we initially anticipated under MAR. 
+
+
+# III. Results
+
+### 3.1 EDA and Data Missingness
+
+A total of 47 patients were included in this study. *Figure 1* and *Figure 2* illustrate the distribution and trajectories of patient composite memory score over time and by treatment group. In *Figure 1*, the density plots of composite memory score by day and treatment group show a roughly normal distribution of scores for all groups. At baseline, the distributions of composite memory score were pretty similar across treatment groups, indicating that there were no concerning biases after initial randomization. At Day 19, the distribution of scores of the high-dose treatment group has a clear upward shift, indicating improved memory performance relative to the placebo and low-dose groups. 
+
+In *Figure 2*, the spaghetti plots indicate that there are different trends in treatment response over time between and within treatment groups. No consistent pattern of improvement across all group members was observed in any treatment group, but the high-dose group has a lower variation in final composite memory score compared to the other groups. Additionally, there seems to be a very slight upward trend in score over time in the high-dose group, and a very slight downward trend in the placebo group. 
+
+Missing data patterns were assessed using both data visualizations (see *Figure 3* and *Figure 4*) and Little’s Test of Missing Completely at Random (MCAR). Looking at *Figure 3*, the heat map of missing data indicates that participants tend to miss later follow-up visits, especially by Day 90, which is consistent with normal study attrition. Looking at the line plot by study group, we can see that the proportion of missing data in each treatment group does not differ greatly at any given time. *Figure 4* plots the mean composite memory score trajectory by dropout pattern (early dropout, late dropout, or complete participation). This plot suggests that participants that dropped early tended to have slightly higher memory scores at the beginning of the study, but the confidence intervals on this plot are wide and do not indicate statistical significance. Otherwise, there was no large or significant difference in trend by dropout group. 
+
+*Table 1* has the results from Little’s Test for MCAR, which was not statistically significant (p = 0.441). Overall, these findings indicate that while we cannot reject MCAR, there is some evidence that missingness may be related to observed outcomes, and that the MCAR assumption is likely unrealistic in the context of this study. Specifically, in a trial conducted over a moderate period of time (90 days), it's reasonable to assume that dropout may depend on a patient's observed response patterns or experience under treatment. Because of this, we proceeded with our analysis under the missing at random (MAR) assumption, which means that missingness may depend on some of the observed study variables, but not on any unobserved outcomes. 
+
+
+### 3.2 Model Selection
+
+Several linear mixed-effects models (LMMs) were fit to evaluate the effects of treatment group, time (Day 5, Day 19, Day 90), and the interaction of these variables on composite memory score, while adjusting for age, gender, and subject-specific variability. The model comparison results are shown in *Table 2*. First, we compared two full LMMs with different covariance structures; one assuming time-independent residual errors, and another using a continuous-time AR(1) residual correlation structure. The results of this likelihood ratio test are given in the first section of *Table 2*, where it's very clearly shown that the addition of the continuous-time AR(1) residual correlation structure did not improve the model fit (p = 0.9998). Based on this, we proceeded with the time-independent covariance structure. 
+
+Next, we compared this LMM with the time by treatment interaction group to a base LMM without the interaction term. The results of this model comparison are shown in the second part of *Table 2*. Based on this likelihood ratio test, we found that the inclusion of the interaction term statistically significantly improved model fit (p = 0.0462), so we selected this model to present initial results (before accounting for data missingness) and to use after data imputation. This selected model included treatment group, time, treatment-by-time interactions, age, and gender, and used the time-independent covariance structure.
+
+The results from this initial LMM are given in *Table 3*. There were no statistically significant main effects of treatment group, time, gender, or age. There was one statistically significant interaction term, which was being in the high-dose treatment group on day 19. These results indicate that patients in the high-dose group had a 0.66 [0.24, 1.10] unit higher composite memory score relative to the placebo group at day 19. Another interaction term, being in the high-dose treatment group on day 5, was close to being statistically significant (p = 0.061), which suggests that there may also be an earlier treatment effect, but it was not strong enough to be found statistically significant with the sample size and power limitations of this study. 
+
+The standard model diagnostics showed no concerning deviations from model assumptions. 
+
+
+### 3.3 Imputed Model Results and Sensitivity Analysis 
+
+To assess the robustness of findings to missing data assumptions, we performed multiple imputation and refit the LMM using pooled coefficient estimates. We concluded earlier that our data is likely missing at random (MAR), which allows us to use multiple imputation using chained equations (MICE) to impute the missing composite memory scores. The results from this imputed analysis are given in *Table 4*, and are relatively consistent with our initial complete-case results. Specifically, the interaction of being in the high-dose treatment group on day 19 remained statistically significant. Additionally, the interaction of being in the high-dose treatment group on day 5 became statistically significant, indicating that patients in the high-dose group on day 5 had a 0.40 [0.01, 0.79] unit higher composite memory score relative to the placebo group at day 5. This relationship was hinted at, but not definitively found in the initial model. No other significant effects were found. 
+
+To evaluate the robustness of our findings to potential violations of the MAR assumption, we performed a delta-shift sensitivity analysis. We adjusted imputed values at Day 19 for participants with missing data by adding a constant negative shift (delta) to account for potentially systematically lower composite memory scores than were predicted by our imputation approach under MAR. We chose to perform this analysis on the missing day 19 data because the high-dose, day 19 interaction term was the only significant term in our complete-case results, and there was very little data missing at previous time points. The results of this sensitivity analysis are shown in *Table 5*. Across a range of increasingly pessimistic shifts (0 through -0.5), the estimated interaction of being in the high-dose treatment group on day 19 remained statistically significant and relatively consistent.
+
+Together, the multiple imputation and delta-shift method results provide evidence that the observed improvement in composite memory score for the high-dose group on day 19 is robust to imputation under MAR and potential MNAR scenarios. 
+
+
+# IV. Discussion & Limitations
+
+From this study, we have found evidence that high-dose DAR-0100A improves memory performance in individuals with schizophrenia, with the most consistent effect being observed after having had a second dose (day 19, in this study). These results are found in both the complete-case mixed-effects model and the pooled multiple imputation model. There was also some evidence of a high-dose treatment effect at day 5, based only on the results of the multiple imputation model. No statistically significant effects were found for the low-dose group, nor at any other time points. This suggests that the benefit of DAR-0100A is dose-dependent and limited to shortly after when the patient receives the treatment. Our delta-shift sensitivity analysis shows that this high-dose treatment effect at day 19 remained statistically significant after testing several possible MNAR scenarios where missing outcomes were increasingly pessimistic, which increases our confidence in our results, despite the missing data challenge.   
+
+There are several limitations of this study. Most notably, the small sample size (n = 47) limits the statistical power of this study, which reduces our ability to detect smaller treatment effects. This effect is especially evident in the comparison of our complete-case and imputed model results, where a slight improvement in the number of outcomes observed indicated the additional statistically significant interaction at day 5. Despite including imputed models and a sensitivity analysis, our results may still be prone to bias due to patient dropout, especially due to the small sample size. 
+
+Another limitation is that we only had data collected at four time points, and found no time-dependent residual correlation within patients. Such correlation often exists in longitudinal trials, and the lack of finding it here may be explained by the small number of time points. It would be useful for further studies to have more data and intermediate time points, and to extend the length of the study. This would be helpful to better identify the effect of time on treatment response, and the effects of sustained treatment over time. 
+
+In conclusion, we found evidence that high-dose DAR-0100A can improve memory performance, at least temporarily, in individuals with schizophrenia, but a larger study with a longer and more consistent set of follow-up periods would be useful to confirm our findings and better establish the effectiveness of DAR-0100A for sustained memory improvement in schizophrenia patients. 
+
+
+\newpage
+
+# V. Appendix
+
+```{r, message = FALSE}
+
+data <- read_csv('data.csv')
+
+```
+
+**Figure 1: Distribution of Memory Score by Study Day**. These plots show an approximately normal (roughly bell-shaped, with varying spread) distribution of scores for most groups. At Day 19, there's an upward shift in the distribution of the high-dose treatment group, indicating improved memory performance relative to the placebo and high-dose groups.
+
+```{r, fig.align='center', out.width="5.75in", out.height = "3.75in"}
+
+knitr::include_graphics("EDA Plots/mem_distribution_density.png")
+
+```
+
+**Figure 2: Individual Subject Memory Score Trajectories by Treatment Group**. There are different trends in treatment response over time between and within treatment groups. The high-dose group has a lower variation in final composite memory score compared to the other treatment groups. 
+
+```{r, fig.align='center', out.width="5.75in"}
+
+knitr::include_graphics("EDA Plots/individual_trajectories_spaghetti.png")
+
+```
+
+**Figure 3: Dropout Patterns Over Time by Treatment Group**. Participants tend to miss later follow-up visits, especially by Day 90. The proportion of missing data in each treatment group does not differ greatly at any given time.
+
+```{r, fig.align='center', out.width="7in"}
+
+knitr::include_graphics("missing_plots_horizontal.png")
+
+```
+
+>
+
+**Figure 4: Mean Composite Memory Score Trajectory by Dropout Pattern**. There are no large or significant differences in the mean composite memory score trajectories by dropout group. Participants that dropped early tended to have slightly higher memory scores at the beginning of the study, but this result is not statistically significant. 
+
+```{r, fig.align='center', out.width="6in"}
+
+knitr::include_graphics("dropout_trajectories.png")
+
+```
+
+\newpage
+
+**Table 1: Little's Test for Missing Data (MCAR) Results**. The results of this test were not statistically significant, which means that we fail to formally reject the missing completely at random (MCAR) assumption of the data. 
+
+```{r, fig.align='center', out.width="5in"}
+
+knitr::include_graphics("little_test.png")
+
+```
+
+>
+
+```{r, message = FALSE}
+
+# Modeling 
+
+data_model <- data %>% 
+  mutate(Treatment_Group = case_when(Treatment_Group == "A" ~ "Placebo",
+                                     Treatment_Group == "B" ~ "Low Dose",
+                                     Treatment_Group == "C" ~ "High Dose"),  
+         day_cont = day, 
+         day = factor(day)) %>% 
+  mutate(Treatment_Group = factor(Treatment_Group, levels = c("Placebo", "Low Dose", "High Dose")))
+
+```
+
+```{r, message = FALSE, include = FALSE}
+
+model_cat_ml <- lme(fixed  = MEM_comp ~ Treatment_Group * day + Age + Gender,
+                    random = ~ 1 | Subject_ID,
+                    data = data_model,
+                    method = "ML")
+
+summary(model_cat_ml)
+
+model_cat_car_ml <- lme(fixed  = MEM_comp ~ Treatment_Group * day + Age + Gender,
+                        random = ~ 1 | Subject_ID,
+                        correlation = corCAR1(form = ~ day_cont | Subject_ID), 
+                        data = data_model,
+                        method = "ML")
+
+summary(model_cat_car_ml)
+phi_hat <- coef(model_cat_car_ml$modelStruct$corStruct, unconstrained = FALSE)
+phi_hat
+
+
+# Likelihood ratio test
+lrt <- anova(model_cat_ml, model_cat_car_ml) 
+
+lrt_tbl <- as.data.frame(lrt) %>%
+  mutate(Model = rownames(lrt)) %>%   # safer than rownames_to_column()
+  select(Model, everything()) %>%     # move Model to front
+  mutate(
+    logLik = round(logLik, 3),
+    AIC = round(AIC, 1),
+    BIC = round(BIC, 1),
+    L.Ratio = round(L.Ratio, 3),
+    `p-value` = signif(`p-value`, 4)) %>% 
+  select(Model, df, AIC, BIC, logLik, Test, L.Ratio, "p-value")
+
+```
+
+**Table 2: Likelihood Ratio Test, Inclusion of Continuous-Time AR(1) and Treatment by Time Interaction Terms**. The use of a continuous-time AR(1) covariance structure did not improve model fit when compared to the time-independent covariance structure model. The inclusion of the time by treatment group interaction term did statistically significantly improve model fit, indicating that the observed impact of time on patient memory score is different between treatment groups. 
+
+```{r}
+
+rownames(lrt_tbl) <- NULL
+lrt_tbl %>% kable()
+
+# gt(lrt_tbl) %>% 
+#  tab_header(title = "Table 2: Likelihood Ratio Test, inclusion of Continuous-Time AR(1)") %>% 
+#  gtsave("results/table2.png")
+
+```
+
+```{r, include = FALSE}
+
+# Adding LRT to test the inclusion of the interaction term -- (Post-Presentation edit)
+model_cat_ml_no_interaction <- lme(fixed  = MEM_comp ~ Treatment_Group + day + Age + Gender,
+                    random = ~ 1 | Subject_ID,
+                    data = data_model,
+                    method = "ML")
+
+lrt_interaction <- anova(model_cat_ml_no_interaction, model_cat_ml) 
+
+lrt_tbl_interaction <- as.data.frame(lrt_interaction) %>%
+  mutate(Model = rownames(lrt_interaction)) %>%  
+  select(Model, everything()) %>% 
+  mutate(
+    logLik = round(logLik, 3),
+    AIC = round(AIC, 1),
+    BIC = round(BIC, 1),
+    L.Ratio = round(L.Ratio, 3),
+    `p-value` = signif(`p-value`, 4)) %>% 
+  select(Model, df, AIC, BIC, logLik, Test, L.Ratio, "p-value")
+
+```
+
+```{r}
+
+rownames(lrt_tbl_interaction) <- NULL
+lrt_tbl_interaction %>% kable()
+
+```
+
+\newpage 
+
+**Table 3: LMM Results, Before Imputation for Missing Data**. Only one statistically significant term was found, which was the interaction of being in high-dose treatment group on day 19 of the study. 
+
+>
+
+```{r, include = FALSE, warning = FALSE}
+
+model_cat_results <- tbl_regression(model_cat_ml, 
+                                    tidy_fun = broom.mixed::tidy,
+                                    effects = "fixed", # removes random intercept
+                                    conf.int = TRUE) %>% 
+  bold_p() %>%
+  bold_labels()
+#  modify_caption("**Table 4**: LMM Results, Before Imputation for Missing Data")
+
+```
+
+```{r, fig.align='center', out.width="5in"}
+
+knitr::include_graphics("results/table4_pic.png")
+
+```
+
+\newpage
+
+**Table 4: Pooled LMM Results, After Multiple Imputation**. These results are relatively consistent with our initial complete-case results. Being in the high-dose treatment group on day 19 remained statistically significant. Additionally, being in the high-dose treatment group on day 5 became statistically significant. 
+
+```{r, fig.align='center', out.width="4.5in"}
+
+knitr::include_graphics("results/table5_pic.png")
+
+```
+
+>
+
+**Table 5: Delta-Shift Sensitivity Analysis Results**. Across increasingly pessimistic shifts in composite memory score on day 19, the estimated interaction of being in the high-dose treatment group on day 19 remained statistically significant and relatively consistent. 
+
+```{r, fig.align='center', out.width="4.5in"}
+
+knitr::include_graphics("results/table5_new.png")
+
+```

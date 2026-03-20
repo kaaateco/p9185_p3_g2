@@ -1,0 +1,1093 @@
+---
+title: "P9185 Project 2: Racial Disparities in PM 2.5 Exposure Across the United States (2010)"
+author: "Kate Colvin"
+date: "February 26th, 2026"
+output: pdf_document
+header-includes:
+  - \usepackage{float}
+---
+
+```{r setup, include=FALSE}
+
+knitr::opts_chunk$set(echo = FALSE, eval = FALSE)
+
+library(tidyverse)
+library(ggplot2)
+library(gtsummary)
+library(gridExtra)
+library(ggridges)
+library(maps)
+library(gt)
+library(tigris)
+library(sf)
+library(gamm4)
+library(mgcv)
+library(readxl)
+library(lme4)
+library(lmerTest)
+library(glmmTMB)
+library(broom.mixed)
+library(performance)
+library(car)
+library(fixest)
+library(broom.helpers)
+library(purrr)
+library(corrplot)
+library(kableExtra)
+library(DHARMa)
+library(gt)
+library(sjPlot)
+library(data.table)
+
+```
+
+# I. Introduction
+
+Fine particulate matter (PM2.5) exposure is considered the greatest environmental health risk in the United States. PM2.5 is defined as particulate matter with a diameter less than 2.5 micrometers, and is widely associated with significant morbidity and premature mortality because of its links to a number of respiratory and cardiovascular diseases. As of 2010, the concentration of PM2.5 in the United States has improved, but these improvements differ across geographic regions and population groups. Previous studies have found that there are significant racial inequities in PM2.5 exposure, likely caused by the historical precedent of racial segregation, discriminatory zoning practices, and unequal economic investment in non-White racial groups in the United States. Understanding the specific factors that drive air pollution, at what scale they impact these groups, and how these effects persist after controlling for structural or geographical differences is critical if we want to implement effective and equitable environmental health policy. 
+
+In this study, we use census tract-level data from approximately 60,000 tracts in the contiguous United States from the 2010 census. These census tracts are nested within core-based statistical areas (CBSAs) and states. The data set includes PM2.5 concentration levels and other environmental factors, such as black carbon concentrations and HyADS, which measures the impact of coal-fired power plants on a region. For the purposes of our study, we chose to focus on modeling PM2.5 concentrations, as we found that they were very closely related to black carbon levels, and that HyADS measures only one of many contributors to air pollution, and was only important for non-urban, White populations. Additionally, the data set includes information on the racial composition of each region, poverty levels, and basic geographical and population-density variables. 
+
+The primary objectives of this study are to 1) perform an exploratory analysis to understand the geographical distribution of air pollution levels across the United States and the racial composition of different regions, and to characterize any spatial patterns or disparities; and 2) propose a model to describe the relationship between the percentage of the population that is White and PM2.5 concentration, at the census tract-level, accounting for the hierarchical structure of the data. We hope that findings from this study lead to a better understanding of the causes of environmental health inequality in the United States, and how racial composition remains associated with air pollution after accounting for some these effects. 
+
+
+# II. Methods 
+
+### 2.1 Exploratory Data Analysis 
+
+To characterize air pollution levels and racial composition across the United States, we first performed a comprehensive exploratory analysis of the data set at the state and census tract-level. Our primary outcome of interest was PM2.5 concentration, and key covariates included the percentage of each racial group (White, Black, Hispanic, Asian) and population density and urbanicity, as measured by Rural-Urban Commuting Area (RUCA) codes and aggregated categories. Black carbon and HyADS were other environmental variables included in the dataset, but we chose to focus on PM2.5 as our primary outcome. In initial plotting and modeling, we found that black carbon was tightly associated with PM2.5 concentration, and that HyADS may not be a good measure of air pollution exposure, as it only measures the impact of coal-fired power plants on a region, which is not widely experienced by many regions or racial groups. 
+
+We produced a summary statistics table stratified by RUCA category to understand key differences between census tracts based on population density, plotted the distributions and relationships between covariates and outcomes, and utilized choropleths to display the different spatial distributions of these factors. Observed heterogeneity in both pollution and demographic measures across the United States informed our hierarchical modeling approach to account for clustering and the inclusion of important confounders, such as RUCA zone and population density. 
+
+### 2.2 Modeling Approaches
+
+We compared four modeling approaches to evaluate the relationship between tract-level racial composition and PM2.5 concentrations: 1) a nested linear mixed-effects model (LMM) with census tracts nested in core-based statistical areas (CBSAs) and CBSAs nested within states; 2) a cross-classified mixed model (CCMM) where tracts are clustered within both CBSAs and states without strict nesting; 3) a multiway cluster-adjusted model (CRSE) that computes two-way clustered standard errors at both the CBSA and state levels; and 4) a generalized additive mixed model (GAMM) which considers a potentially non-linear relationship between PM2.5 and percent White. 
+
+All models had census tract-level PM2.5 concentration as the outcome, and the primary explanatory variable of interest was the percent of the census tract that was White. All models also share the same covariates, which were chosen based on our exploratory analysis described in *Section 2.1*. All models aimed to test $H_0:$ percent White coefficients (main and interaction effects) $= 0$ versus $H_A:$ percent White coefficients $\ne$ 0.
+
+The Nested LMM model was chosen because it reflects the hierarchical nature of the data, and assumes that census tracts are nested within CBSAs and CBSAs are nested within states. By including random intercepts at each level, the model accounts for within-cluster correlation across every geographic level. This also reflects that white residents in neighboring CBSAs and states may be similar or have contextual effects.  
+
+The cross-classified mixed model (CCMM) was chosen because it lifts the strict nesting assumption of census tracts being within CBSAs being within states; it allows tracts to be clustered within CBSAs and states separately. This is motivated by the fact that some CBSAs are not strictly contained within one state, and may in fact belong to multiple (i.e., some CBSAs cross state boundaries). The CCMM is more flexible to this structure compared to the Nested LMM model. 
+
+The CRSE model was chosen as a semi-parametric alternative that computes two-way clustered standard errors by CBSA and by State. This corrects for overlapping group membership, but does not estimate variance at CBSA or state level (no CBSA- or state-level intercepts). This model relaxes some of the distributional assumptions of the previous models on between-cluster variance. 
+
+Finally, the GAMM model was chosen because it allows us assess potential non-linearity of relationship between PM2.5 and percent White. The GAMM includes a spline term for percent White, and still includes the random intercepts for the hierarchical structure of the data. All previous models assume that the relationship between percent White and PM2.5 concentration is linear, which may not be the case. 
+
+Model performance was compared using information criteria and likelihood-ratio tests when applicable. Specifically, we examined the Akaike Information Criterion (AIC), Bayesian Information Criterion (BIC), and log-likelihood values for models estimated via maximum likelihood. Models were chosen to be reported based on these results. Note that not all of these criteria were applicable for comparing all models. 
+
+
+# III. Results 
+
+### 3.1 Exploring PM2.5 Exposure and Racial Composition
+
+*Table 1* reports summary statistics of each environmental outcome and key geographical and socioeconomic variables, stratified by aggregated RUCA categories (rural, suburban, urban). There were statistically significant differences in the distribution of every variable when stratified by RUCA category. PM2.5 and Black Carbon concentrations clearly decrease as tracts become more rural. The percent of the white population in a tract drops as tracts become more urban, while the percent of every other race increases by several times. These differences were investigated further in the next several plots. 
+
+*Figure 1* shows the distributions of PM2.5 levels by RUCA category and score. The distribution of PM2.5 concentration remains a similar shape across different RUCA areas and codes, but shifts to higher PM2.5 concentrations as tracts become more urban. This pattern indicates that RUCA may be an important confounder when modeling PM2.5 versus racial composition. This same pattern is seen in the corresponding boxplots by code, but there are more and more outliers as tracts become more urban. 
+
+*Figure 2* shows the different distributions of PM2.5 levels by Percent White Percentile categories. The distribution of PM2.5 shifts up to higher concentrations as the percent of White people in a census tract decreases, indicating that tracts with a higher percent White population are more likely to have lower PM2.5 levels. This is consistent with what previous studies have found on unequal exposure to air pollution based on race, and is also consistent with *Figure 1* and the fact that urban areas are more polluted and less White. 
+
+*Figure 3* compares four maps, plotting PM2.5 Concentration or Percent White by State and Census Tract. Greater PM2.5 concentrations largely follow lower-Percent White states and census tracts, which can be seen in states like California, Texas, the Northwest, and the Northeast. There are also a few areas that deviate from this pattern, such as the Midwest and New Mexico. This figure also reveals that we are missing a number of census tracts (roughly 20,000), but the tracts that are missing are of very low-populated parts of the United States, so the data we have available is still likely representative of the vast majority of the United States population. 
+
+*Figure 4* compares racial composition by PM2.5 concentration and percentiles. The plot on the left is a scatter plot of PM2.5 concentration  compared to percent of a given race, stratified by race, where the black line plots the smoothed data calculated with mgcv::gam(). Looking at this plot, we can see that percent White is the only race where an increase in their percent of the population is associated with a decrease in PM2.5 concentration. An increase in the percent of all other races is associated with a slight increase in PM2.5 concentration, and percent Black is associated with the greatest concentration increase. The plot on the right shows that, on average, there is an increasing share of White residents for lower PM2.5 concentration percentile groups. As you look at the higher percentile PM2.5 concentration groups, there is a greater share of non-White residents, on average. 
+
+In summary, our exploratory analysis revealed that greater PM2.5 and black carbon concentrations are associated with greater population densities and a lower percent of White residents. We also found that population density may be a critical confounder, as a lower population density is associated with a greater percent of White residents. 
+
+
+### 3.2 Model Comparisons and Results 
+
+We aimed to model the relationship between tract-level racial composition, specifically the percentage of a census tract that was White, and PM2.5 concentration. Based on our EDA, we found that population density is correlated with both PM2.5 concentration and percent White, so we chose to include RUCA categorization and log-transformed population density in our models. We also found in additional analyses that there was a negative correlation between the percentage of the population under the poverty line and percent White, and that this associated varied at different poverty levels, so we included both the percent of the population under the poverty line and its interaction with percent white in each model. 
+
+*Table 2* shows the model fit statistics for all models (residual SD, log-likelihood, AIC, BIC). In a likelihood ratio test between the Nested LMM and the CCMM models, no statistically significant difference was found. Because there were very few CBSAs that cross state boundaries, we chose to opt for the Nested LMM between these two. The Nested LMM and CRSE models could not be directly compared using a likelihood ratio test, so we can compare their performance based on the model fit statistics. The CRSE model has a log-likelihood that is twice as negative (Nested LMM: -69,506.25, CRSE: -126,639.5) and a similar difference was seen in the model AICs and BICs, so we can clearly conclude that the Nested LMM is a better fit between the two. 
+
+Finally, the GAMM model very slightly outperforms the Nested LMM in log-likelihood (Nested LMM: -69,506.25, GAMM: -69,484.55), AIC (Nested LMM: 139,032.5, GAMM: 138,991.1) and BIC (Nested LMM: 139,122.2, GAMM: 139,089.8). Additionally, in *Figure 4*, we can see in the left plot that the relationship between percent White and PM2.5 concentration appears to be roughly linear, which indicates that the spline implemented by the GAMM model may be unnecessary. Both sets of model results are reported in *Table 3* and *Table 4* respectively, and we can see that both models found the same variables to be statistically significant, with coefficients in the same direction and of roughly the same magnitude. 
+
+Based on these similar model fit results, we are proposing the Nested LMM as our final model due to ease of interpretation, improved parsimony, and more reliable stability compared to the GAMM model. 
+
+The final Nested LMM is specified below $(i = 1,\ldots,58030,\quad j = 1,\ldots,380,\quad k = 1,\ldots,47)$. 
+
+$$
+\begin{aligned}
+Y_{ijk} =\ & \beta_0 
++ \beta_1 \text{(\% White)} 
++ \beta_2 \text{(\% Poverty)} + \beta_3 \text{(Area = Suburban)} + \beta_4 \text{(Area = Urban)} \\
+& + \beta_5 \log(\text{Density}) 
++ \beta_6 (\text{(\% White)} \times \text{(\% Poverty)}) + b_{j(k)}^{\text{CSBA(State)}} + \varepsilon_{ijk}, \\
+\end{aligned}
+$$
+
+The Nested LMM model results are reported in *Table 3*. This model found percent White, Ruca Zone (all levels), log(Density), and the interaction term between percent White and percent in poverty to be statistically significant predictors of PM2.5 concentration. The main effect of percent in poverty was not found to be statistically significant. An increase in 10 percentage points of the percent white in a rural area is associated with a 0.07 [0.07, 0.07] unit decrease in surface-level concentration PM2.5, accounting for the other covariates. The interaction term between percent White and percent in poverty indicates that the association betwen poverty and PM2.5 concentration varies by racial composition. Even though the main effect of percent in poverty was not statistically significant, it is associated with greater PM2.5 concentrations as the percent of White residents increases. Specifically, an increase in 10 percentage points in both percent White and percent in poverty was associated with a 0.011 [0.00917, 0.0128] unit increase in PM2.5. 
+
+Compared to rural areas, suburban areas have a lower PM2.5 concentration by 0.236 [0.299, 0.172] units, and urban areas have a higher PM2.5 concentration by 0.370 [0.318, 0.422], after accounting for the other covariates. Within each area, an increase of log(10,000) people/km2 is associated with a 0.415 [0.410, 0.420] increase in PM2.5 level. 
+
+Model diagnostics are reported in *Figure 5*. The normality of residuals plot indicates potential mild heteroscedasticity, but does not indicate significant model misspecification, especially given the large sample size. Overall, the model diagnostics do not indicate any significant deviation from model assumptions.
+
+
+# IV. Discussion & Limitations
+
+Fine particulate matter (PM2.5) is still a leading environmental public health concern in the United States, and persistent disparities in exposure have raised concerns about structural environmental inequities. This analysis found that percent White, population density measures, and the interaction between percent White and percent in poverty were each statistically significant predictors of PM2.5 concentration at the census tract-level. These results indicate that, even when controlling for contextual covariates and multilevel clustering, the racial composition of a census tract independently predicts air pollution. Specifically, a greater share of non-White residents is associated with worse PM2.5 concentrations. Additionally, the significant interaction indicates that racial composition and socioeconomic disadvantage jointly predict exposure. 
+
+These findings suggest that air pollution concentrations are structured along both racial and socioeconomic lines. This pattern may be caused by persisting historical, structural processes such as residential segregation, racist zoning practices, transportation infrastructure placement, and industrial sites that may concentrate environmental burdens in communities with greater racial and socioeconomic disadvantages, rather than just population density or economic disadvantages alone. 
+
+There are several limitations of this study. Firstly, the data utilized is from 2010, which is not the most recent United States census. More recent data may be more reflective of current pollution levels, geographic racial composition, and headway made in environmental and racial justice. This study also excludes a number of potentially important natural geographic predictors of air pollution, such as temperature, precipitation, or geographic features such as mountains or valleys, as well as man-made features, including land-use, traffic proximity, and historical segregation. Additionally, PM2.5 concentrations were modeled and aggregated to the census tract level, which may be a source of measurement error. Finally, the observed interaction between percent White and percent in poverty does not identify the specific mechanisms and potential confounders underlying the differential effects of these exposures. 
+
+
+
+\newpage
+
+# V. Appendix 
+
+```{r, include = FALSE, eval = TRUE}
+
+tract <- read_csv("tract_cbsa.csv") %>% 
+  mutate(dens_mult = dens*1000000)
+
+# Long format race data
+race_long <- tract %>%
+  select(pct_white, pct_black, pct_asian, pct_hispanic, pm25) %>%
+  pivot_longer(
+    cols = starts_with("pct"),
+    names_to = "race",
+    values_to = "percent") %>% 
+  mutate(race = dplyr::recode(race,
+                       pct_white = "White",
+                       pct_black = "Black",
+                       pct_asian = "Asian",
+                       pct_hispanic = "Hispanic"))
+
+```
+
+**Table 1: Census Tract Characteristics, by RUCA Categorization**, Median (Q1, Q3). There are statistically significant differences in the distributions of all included variables across different population density categories. PM2.5 and Black Carbon concentrations decrease as tracts become more rural. The percent of the white population in a tract drops as tracts become more urban. 
+
+```{r, eval = TRUE}
+
+table1 <- tract %>% 
+  tbl_summary(include = c(pm25, hyads, bc, dens_mult, pct_pov, 
+                          pct_white, pct_black, pct_asian, pct_hispanic),
+              by = ruca_agg, 
+              label = list(
+                pm25 ~ "PM 2.5",
+                hyads ~ "Coal Power Plant Impact (HyADS)",
+                bc ~ "Black Carbon",
+              #  area ~ "Land Area (m)",
+              #  total ~ "Total Population",
+                dens_mult ~ "Population Density (per km^2)",
+                pct_pov ~ "Percent in Poverty",
+                pct_white ~ "Percent White",
+                pct_black ~ "Percent Black",
+                pct_asian ~ "Percent Asian",
+                pct_hispanic ~ "Percent Hispanic"),
+             # statistic = all_continuous() ~ "{mean} ({sd})",
+              digits = all_continuous() ~ 2, 
+              missing = "no") %>% 
+  add_p() %>% 
+  add_overall() %>% 
+  bold_labels() %>% 
+ # modify_caption("Census Tract Characteristics, by RUCA Categorization -- Median (Q1, Q3)") %>% 
+  as_kable()
+
+table1
+
+# table1 <- table1 %>% as_gt()
+# gtsave(table1, "results/table1.png")
+
+```
+
+
+**Figure 1: Distribution of PM2.5 by Rural-Urban Commuting Area and Code**. The distribution of PM2.5 concentration remains a similar shape across different RUCA areas and codes, but shifts to higher PM2.5 concentrations as tracts become more urban. 
+
+>
+
+```{r, fig.align='center', fig.width=5.5, fig.height=3.25, warning = FALSE, message = FALSE, eval = TRUE}
+
+ruca_1 <- tract %>% ggplot(aes(x = pm25, y = ruca_agg, fill = ruca_agg)) +
+   geom_density_ridges(
+     alpha = 0.85,
+     scale = 1.2,
+     color = "white") +
+   theme_minimal() +
+   labs(
+     x = expression(PM[2.5]~"Concentration (µg/m"^3*")"),
+     y = "RUCA",
+     title = "Distribution of PM2.5 by Aggregated Rural-Urban Commuting Area") +
+   theme(legend.position = "none", 
+         plot.title = element_text(size = 10))
+
+ruca_2 <- tract %>% ggplot(aes(x = factor(ruca), y = pm25, color = factor(ruca))) +
+  geom_boxplot() +
+  theme_minimal() + 
+  labs(
+     x = "RUCA Code",
+     y = expression(PM[2.5]~"Concentration (µg/m"^3*")"),
+     title = "Distribution of PM2.5 by Rural-Urban Commuting Area Code") +
+   theme(legend.position = "none", 
+         plot.title = element_text(size = 10))
+
+grid.arrange(ruca_1, ruca_2, nrow = 2)
+
+```
+
+**Figure 2: Distribution of PM2.5 by Percent White Percentiles**. The distribution of PM2.5 shifts up to higher concentrations as the percent of White people in a census tract decreases.
+
+>
+
+```{r, include = FALSE, eval = TRUE}
+  
+tract_ridges <- tract %>%
+   filter(!is.na(pm25), !is.na(pct_white)) %>%
+   mutate(
+     white_group = ntile(pct_white, 5),
+     white_group = factor(
+       white_group,
+       levels = 1:5,
+       labels = c("0-20%", 
+                  "20-40%",
+                  "40-60%",
+                  "60-80%", 
+                  "80-100%")))
+
+figure1 <- tract_ridges %>% ggplot(aes(x = pm25, y = white_group, fill = white_group)) +
+   geom_density_ridges(
+     alpha = 0.85,
+     scale = 1.2,
+     color = "white") +
+   theme_minimal() +
+   labs(
+     x = expression(PM[2.5]~"Concentration (µg/m"^3*")"),
+     y = "% White", 
+     fill = "% White")
+    # title = "Distribution of PM2.5 by % of White Census Tract Population") +
+   theme(legend.position = "none", 
+         plot.title = element_text(size = 12))
+
+# ggsave(filename = "results/figure1.png", plot = figure1, 
+ #       width = 8, height = 5, dpi = 300)
+
+
+tract_ridges <- tract %>%
+   filter(!is.na(bc), !is.na(pct_white)) %>%
+   mutate(
+     white_group = ntile(pct_white, 5),
+     white_group = factor(
+       white_group,
+       levels = 1:5,
+       labels = c("0-20%", 
+                  "20-40%",
+                  "40-60%",
+                  "60-80%", 
+                  "80-100%")))
+
+figure_bc <- tract_ridges %>% ggplot(aes(x = bc, y = white_group, fill = white_group)) +
+   geom_density_ridges(
+     alpha = 0.85,
+     scale = 1.2,
+     color = "white") +
+   theme_minimal() +
+   labs(
+     x = "Total Black Carbon Concentration",
+     y = "% White",
+     title = "Distribution of Black Carbon Concentration by % of White Census Tract Population") +
+   theme(legend.position = "none", 
+         plot.title = element_text(size = 12))
+
+# HyADS 
+
+tract_ridges <- tract %>%
+   filter(!is.na(hyads), !is.na(pct_white)) %>%
+   mutate(
+     white_group = ntile(pct_white, 5),
+     white_group = factor(
+       white_group,
+       levels = 1:5,
+       labels = c("0-20%", 
+                  "20-40%",
+                  "40-60%",
+                  "60-80%", 
+                  "80-100%")))
+
+figure_hyads <- tract_ridges %>% ggplot(aes(x = hyads, y = white_group, fill = white_group)) +
+   geom_density_ridges(
+     alpha = 0.85,
+     scale = 1.2,
+     color = "white") +
+   theme_minimal() +
+   labs(
+     x = "HyADS (Impact of Coal-Fired Power Plants)",
+     y = "% White",
+     title = "Distribution of HyADS by % of White Census Tract Population") +
+   theme(legend.position = "none", 
+         plot.title = element_text(size = 12))
+
+# ggsave(filename = "results/figure_hyads.png", plot = figure_hyads, 
+#        width = 8, height = 5, dpi = 300)
+
+```
+
+```{r, fig.align='center', fig.width=6, fig.height=3.75, message = FALSE, warning = FALSE, eval = TRUE}
+
+figure1
+
+```
+
+>
+
+**Figure 3: Maps of PM2.5 Concentration and Percent White by State and Census Tract**. Greater PM2.5 concentrations largely follow lower-Percent White states and census tracts. There are a few areas that deviate from this pattern, such as the Midwest and New Mexico. 
+
+```{r, include = FALSE}
+
+# Map 1
+
+# Fixing names
+state_lookup <- tibble(
+  state_abb = state.abb,
+  region = tolower(state.name))
+
+# State means
+state_summary <- tract %>%
+  group_by(state_abb) %>%
+  summarise(mean_pm = mean(pm25, na.rm = TRUE)) %>%
+  left_join(state_lookup, by = "state_abb")
+
+states_map <- map_data("state")
+map_df <- states_map %>%
+  left_join(state_summary, by = "region")
+
+map_1 <- ggplot(map_df, aes(long, lat, group = group, fill = mean_pm)) +
+  geom_polygon(color = "white", size = 0.2) +
+  coord_fixed(1.3) +
+#  scale_fill_gradient(low = "blue", high = "red") +
+  scale_fill_viridis_c(option = "viridis", direction = -1, na.value = "grey90") +
+  theme_void() +
+  labs(fill = "PM2.5",
+       title = "Mean PM2.5 by State") +
+  theme(plot.title = element_text(size = 12))
+
+
+# Map 2 
+
+state_white <- 
+  tract %>%
+  group_by(state_abb) %>%
+  summarise(
+    total_pop = sum(total, na.rm = TRUE),
+    total_white = sum(count_white, na.rm = TRUE),
+    pct_white_state = 100 * total_white / total_pop)
+
+state_white <- state_white %>%
+  left_join(state_lookup, by = "state_abb")
+
+map_df <- states_map %>%
+  left_join(state_white, by = "region")
+
+map_2 <- ggplot(map_df, aes(long, lat, group = group, fill = pct_white_state)) +
+  geom_polygon(color = "white", linewidth = 0.2) +
+  coord_fixed(1.3) +
+  # scale_fill_gradient(low = "red", high = "blue") +
+  scale_fill_viridis_c(option = "viridis", na.value = "grey90") +
+  theme_void() +
+  labs(fill = "% White",
+       title = "% White Population by State") +
+  theme(plot.title = element_text(size = 12))
+
+```
+
+```{r, include = FALSE}
+
+# Map 3
+
+# options(tigris_use_cache = TRUE)
+
+# states <- unique(tract$state_abb)
+# tract_shapes <- map_dfr(
+#   states,
+#   ~ tracts(state = .x, year = 2010, class = "sf")) %>%
+#   st_transform(4326)
+
+# saveRDS(tract_shapes, "tract_shapes_2010_us.rds")
+
+tract_shapes <- readRDS("tract_shapes_2010_us.rds")
+
+tract_map <- tract_shapes %>%
+  left_join(tract, by = c("GEOID10" = "geoid"))
+
+map_3 <- ggplot(tract_map) +
+  geom_sf(aes(fill = pm25), color = NA) +
+ # scale_fill_gradient(low = "blue", high = "red", na.value = "grey90") +
+  scale_fill_viridis_c(option = "viridis", direction = -1, na.value = "grey90") + 
+  theme_void() +
+  labs(
+    fill = "PM2.5",
+    title = "PM2.5 by Census Tract") +
+  theme(plot.title = element_text(size = 12))
+
+
+# Map 4
+
+map_4 <- ggplot(tract_map) +
+  geom_sf(aes(fill = pct_white), color = NA) +
+ # scale_fill_gradient(low = "red", high = "blue", na.value = "grey90") +
+  scale_fill_viridis_c(option = "viridis", na.value = "grey90") +
+  theme_void() +
+  labs(
+    fill = "% White",
+    title = "% White Population by Census Tract") +
+  theme(plot.title = element_text(size = 12))
+
+```
+
+```{r, include = FALSE}
+
+# figure2 <- grid.arrange(map_1, map_3, map_2, map_4, nrow = 2)
+
+# ggsave(filename = "results/figure2.png", plot = figure2, 
+#       width = 8, height = 5, dpi = 300)
+
+```
+
+```{r, out.width="6in", fig.align='center', eval = TRUE}
+
+knitr::include_graphics("p9185_p2_g2/results/figure2.png")
+
+```
+
+
+**Figure 4: Racial Composition by PM2.5 Concentration and Percentile**. Looking at the left plot, White was the only race where an increase in that population was associated with a decrease in PM2.5 concentration. Looking at the right plot, higher-pollution tracts tend to have lower percentages of White residents and relatively higher percentages of non-White residents, on average. 
+
+```{r, fig.align='center', fig.width=8, fig.height=5, include = FALSE, eval = TRUE}
+
+pm_long <- race_long %>%
+  filter(!is.na(pm25)) %>% 
+  mutate(pm25_percentile = ntile(pm25, 5)) %>% 
+  mutate(pm25_percentile = factor(
+    pm25_percentile,
+       levels = 1:5,
+       labels = c("0-20%", 
+                  "20-40%",
+                  "40-60%",
+                  "60-80%", 
+                  "80-100%")))
+
+pm_long_summary <- pm_long %>%
+  group_by(pm25_percentile, race) %>%
+  summarise(percent = mean(percent, na.rm = TRUE), .groups = "drop")
+
+figure_pm_bar <- ggplot(pm_long_summary, aes(x = factor(pm25_percentile),
+                 y = percent,
+                 fill = race)) +
+  geom_bar(stat = "identity", position = "stack") +
+  # facet_wrap(~ ruca_agg) +
+  labs(x = "PM2.5 Percentile",
+       y = "Proportion",
+       fill = "Race",
+       title = "Racial Compositions of PM2.5 Percentiles") +
+  theme_minimal() +
+  theme(plot.title = element_text(size = 10)) + 
+  coord_flip()
+
+figure_pm_bar
+
+```
+
+```{r, fig.align='center', fig.width=8, fig.height=5, eval = TRUE, include = FALSE}
+
+figure3 <- race_long %>% 
+  ggplot(aes(x = percent, y = pm25, color = race)) +
+  geom_point(alpha = 0.3) +
+  geom_smooth(color = "black") +
+  facet_wrap(~race) +
+  theme_minimal() +
+  labs(x = "% of Census Tract Population",
+       y = PM[2.5]~"Concentration (µg/m"^3*")", 
+       title = "PM2.5 vs. of % Race Population") +
+  theme(plot.title = element_text(size = 10), 
+        legend.position="none")
+
+figure3
+
+```
+
+```{r, fig.align='center', fig.width=8, fig.height=3.25, message = FALSE, warning = FALSE, eval = TRUE}
+
+grid.arrange(figure3, figure_pm_bar, ncol = 2)
+
+```
+
+
+```{r, fig.height=3.5, fig.align = "center"}
+
+# Modeling EDA: Variable Selection
+
+# Correlation table 
+  
+cor_dat <- tract[, c(8:11, 23, 18:22)] |> 
+  mutate(bc = as.numeric(bc)) |> 
+  drop_na()
+cor_matrix <- cor(cor_dat, method = "pearson")
+corrplot(cor_matrix, method = "circle") 
+
+```
+
+
+```{r, fig.height=4, fig.width=5, fig.align = "center"}
+
+# POV VS WHITE VS PM2.5
+
+# Plot PM2.5 change compared to POV and PCT_WHITE
+ 
+tract <- tract |> 
+  mutate(
+     pov_group = case_when(
+       pct_pov >= 0 & pct_pov <=25 ~ "0-25%", 
+       pct_pov > 25 & pct_pov <=50 ~ "25-50%",
+       pct_pov > 50 & pct_pov <=75 ~ "50-75%",
+       pct_pov > 75 & pct_pov <=100 ~ "75-100%"))
+ggplot(tract, aes(x = pct_white, y = pm25, color = pct_pov)) +
+  geom_point(size = 0.2) +
+  facet_wrap(~pov_group, scales = "fixed") + 
+  geom_smooth(se = FALSE) +
+  theme_classic()
+
+```
+
+```{r}
+
+# RUCA, density and PM2.5
+
+ggplot(tract, aes(x = ruca_agg, y = dens_mult, fill = ruca_agg)) +
+  geom_boxplot() +
+  theme_classic() +
+  labs(x = "Rural-Urban Commuting Area codes", y = "Population Density (#people/sq. km)") +
+  scale_y_log10()
+
+```
+
+>
+
+**Table 2: Model Fit Statistics for All Models**. The Nested LMM and Cross-Classified LMM performed very similarly in all metrics. The GAMM model seemed to perform slightly better than the Nested LMM and Cross-Classified LMM. The Multiway Cluster Adjusted Model performed much worse than all other models. 
+
+```{r, out.width="5.5in", fig.align='center', eval = TRUE}
+ 
+# Including model comparison table before results; the code for this is below for each model
+
+knitr::include_graphics("table2.jpg")
+
+```
+
+
+```{r, eval = TRUE}
+
+# Modeling
+# Approach 1: Nested LMM
+
+nested_mod <- lmerTest::lmer(pm25 ~ pct_white*pct_pov 
+                             + ruca_agg + log(dens_mult) + (1 | state_abb/cbsa_id),
+                     data = tract)
+
+# nested_mod |> 
+#   broom.mixed::glance() |> 
+#   knitr::kable(booktabs = TRUE, longtable = TRUE)  |> 
+#  kable_styling(latex_options = "hold_position", font_size = 12)
+
+```
+
+>
+
+**Table 3: Nested LMM Model Results**. Percent White, aggregated RUCA, log(population density), and the interaction between Percent White and Percent in Poverty were all found to be statistically significant predictors of PM2.5 concentration. 
+
+```{r, eval = TRUE}
+
+# Note for Interpretation: per 10% increase
+
+tbl_regression(
+  nested_mod,
+  intercept = TRUE,
+  estimate_fun = function(x) {
+    ifelse(abs(x) < 0.001,
+           formatC(x, format = "e", digits = 2),
+           formatC(x, format = "f", digits = 3))}) %>%  
+  bold_p() %>%  
+  bold_labels() %>%  
+  as_kable()
+#  as_gt() |> 
+#  tab_options(latex.tbl.pos = "h")
+
+```
+
+
+```{r, fig.height=4}
+
+# Checking random effects
+
+re <- ranef(nested_mod, condVar = TRUE)
+
+# Example: CBSA intercepts (nested in state)
+cbsa_re <- re$`cbsa_id:state_abb`  # random intercepts for CBSAs
+
+cbsa_re <- cbsa_re %>%
+  rownames_to_column(var = "cbsa_id") %>%
+  rename(random_intercept = `(Intercept)`)
+
+ggplot(cbsa_re, aes(x = random_intercept)) +
+  geom_histogram(binwidth = 0.1, fill = "steelblue", color = "white") +
+  theme_minimal() +
+  labs(title = "Distribution of Random Intercepts (CBSAs)",
+       x = "Random Intercept (Deviation from Overall Intercept)",
+       y = "Count")
+
+```
+
+
+```{r, fig.height=4}
+
+# CBSA RI within each state
+
+re_cbsa <- ranef(nested_mod, condVar = TRUE)$`cbsa_id:state_abb`
+re_sd <- attr(re_cbsa, "postVar")[1,,] |> sqrt()  # standard deviation for intercept
+
+cbsa_re <- tibble(
+  cbsa_id = rownames(re_cbsa),
+  random_intercept = re_cbsa$`(Intercept)`,
+  sd = re_sd
+)
+
+ggplot(cbsa_re, aes(x = reorder(cbsa_id, random_intercept), y = random_intercept)) +
+  geom_errorbar(aes(ymin = random_intercept - 1.96*sd,
+                    ymax = random_intercept + 1.96*sd), width = 0.2, alpha = 0.4) +
+  geom_point(color = "steelblue", size = 0.5) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  coord_flip() +
+  labs(title = "Random Intercepts with 95% CI (CBSA)",
+       x = "CBSA",
+       y = "Random Intercept") +
+  theme_classic() +
+  theme(
+  axis.text.y = element_blank())
+
+```
+
+```{r, fig.height=5, fig.width=5}
+
+# State-level RI
+
+state_re <- ranef(nested_mod)$state_abb %>%
+  rownames_to_column(var = "state_abb") %>%
+  rename(random_intercept = `(Intercept)`)
+
+ggplot(state_re, aes(x = reorder(state_abb, random_intercept), y = random_intercept)) +
+  geom_point(color = "darkred") +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  coord_flip() +
+  labs(title = "Random Intercepts by State",
+       x = "State",
+       y = "Random Intercept") +
+  theme_classic()+
+  theme(
+  axis.text.y = element_text(size = 7))
+
+```
+
+\newpage 
+
+**Figure 5: Nested LMM Model Diagnostics**. The model diagnostics do not indicate any significant deviation from model assumptions. The normality of residuals plot indicates mild heteroscedasticity. 
+
+```{r, fig.height=11, fig.width=10,  fig.align='center', eval = TRUE}
+
+# Model Diagnostics
+
+check_model(nested_mod)
+
+```
+
+\newpage 
+
+```{r, fig.height=3, fig.width=4}
+
+# Prediction 
+
+plot_model(nested_mod, type = "pred", terms = c("pct_white", "pct_pov", "ruca_agg")) +
+  theme_classic()
+
+```
+
+```{r, fig.height=3, fig.width=4}
+
+# Prediction for log(dens)
+
+plot_model(nested_mod, type = "pred", terms = "dens_mult") +
+  theme_classic()
+
+```
+
+
+
+```{r}
+
+# Approach 2: Cross classified Multilevel modeling (CCMM)
+
+# Data Assessment 
+
+cbsa_data  <- tract %>% mutate(state_fips = factor(state_fips),
+state_abb = factor(state_abb) ,
+county_fips = factor(county_fips),
+geoid = factor(geoid)    ,
+cbsa_id = factor(cbsa_id)   ,
+#ruca = factor(ruca)     ,
+ruca_agg = factor(ruca_agg),
+density_log = log(dens_mult))
+
+
+# Check the distinct count of states, cbsa, census tracts and county
+
+n_distinct(cbsa_data$state_abb) ## No Massachusetts, Wyoming
+n_distinct(cbsa_data$cbsa_id)
+n_distinct(cbsa_data$county_fips)
+n_distinct(cbsa_data$geoid)
+
+# Check for missingness in outcome
+
+sum(is.na(cbsa_data$pm25)) # 1 missing
+
+# Check the distribution of outcome
+
+hist(cbsa_data$pm25) ## normal data
+
+
+# Check whether data is actually nested or cross classified
+
+# 1. Does each tract belong to one CBSA?
+cbsa_data %>%
+  group_by(geoid) %>%
+  summarise(n_cbsa = n_distinct(cbsa_id)) %>%
+  filter(n_cbsa > 1) ## Truly nested
+
+# 2. Does each CBSA belong to only ONE state
+cbsa_data %>%
+  group_by(cbsa_id) %>%
+  summarise(n_states = n_distinct(state_fips)) %>%
+  filter(n_states > 1) ## 43 cbsa_ids appear in more than 1 state; not truly nested
+
+# Plot to show non-nested CBSAs
+cbsa_data %>%
+  group_by(cbsa_id) %>%
+  summarise(n_states = factor(n_distinct(state_fips))) %>% ggplot(aes(n_states)) + geom_bar() + labs(
+    #title = "Count of CBSA ",
+    x = "Number of states",        # x-axis label
+    y = "CBSA count"    # y-axis label
+  ) + theme_minimal() + scale_fill_viridis_d()
+
+
+  labs(
+    title = "Example Bar Plot",
+    x = "Category",        # x-axis label
+    y = "Count / Value"    # y-axis label
+  ) +
+  theme_minimal()
+
+  
+# Check correlations and multicolinearity
+
+# Correlation
+#cor(cbsa_data[, c("pct_white","pct_hispanic","pct_black", "pct_pov", "dens_mult", "bc", "pm25", "ruca", "hyads")], use = "complete.obs")
+
+# Multicolinearity using non-nested model
+#vif(lm(pm25 ~ pct_white + pct_hispanic + pct_black + pct_pov + ruca_agg + dens + bc + hyads, data = cbsa_data))
+
+```
+
+```{r fig.height=15, fig.width=10,  fig.align='left'}
+
+# Justification:
+
+# Each tract belongs to one CBSA
+# Each tract belongs to one state
+# But CBSAs and states are not truly nested within each other i.e., cbsa crosses state boundaries
+      ## So tracts are simultaneously classified by:
+            ## Tract ∈ CBSA
+            ## Tract ∈ State
+# Can compute between cbsa and state variances as well as within tract variances
+
+# Limitations:
+
+## Assumes normal random effects
+## It doesn't handle spatial autocorrelation
+## If state doesn't contribute any variance it becomes an unneccessarily model complex with no benefit
+
+
+# Nested LMM 
+cc_model1 <- lmer(
+  pm25 ~ pct_white*pct_pov  + ruca_agg + density_log + 
+    #(1 | cbsa_id) +
+    (1 | state_abb/cbsa_id),
+  data = cbsa_data)
+
+# CCMM
+cc_model <- lmer(
+  pm25 ~ pct_white*pct_pov +  ruca_agg + density_log + 
+    (1 | cbsa_id) +
+    (1 | state_abb),
+  data = cbsa_data)
+
+# summary(cc_model)
+
+# tidy(cc_model,  conf.int = TRUE) %>% knitr::kable() 
+
+# Compare models
+ anova(cc_model1, cc_model)
+
+```
+ 
+```{r}
+
+# Model diagnostics 
+compare_performance(cc_model1, cc_model)
+
+# Save model diagnostics plot
+png("cclmm_diagnostics.png", width = 14*300, height = 14*300, res = 300)  
+check_model(cc_model)
+
+dev.off()
+
+# Check distribution of random effects
+
+ranef_vals <- ranef(cc_model)
+hist(ranef_vals$cbsa_id[[1]], main="", xlab="Random effect: CBSA")
+hist(ranef_vals$state_abb[[1]], main="", xlab="Random effect: State")
+
+#  Model metrics
+model_performance(cc_model)
+
+
+# Create and save results table 
+
+model_tbl <- tbl_regression(
+  cc_model,
+  intercept = TRUE,
+  conf.int = TRUE,
+  estimate_fun = function(x) sprintf("%.4f", x),
+  label = list(pct_white ~ "Percent White in pop",
+               pct_pov ~ "Percent pop in pov",
+               ruca_agg ~ "Rural-Urban Commuting Area",
+               density_log ~ "Log density (people/sq km)")) %>%
+  bold_labels() %>%  modify_header(label ~ "Term") %>%  # rename 'Characteristic' -> 'Term'
+  modify_caption("**Cross-Classified Mixed Effects Model for PM2.5**") 
+
+model_tbl
+
+as_gt(model_tbl) %>%
+  gt::gtsave("model_ccmm_results.png")
+
+```
+
+
+```{r}
+
+# Approach 3: Multiway cluster adjusted SE (CRSE)
+
+# Justifications:
+## This computes two-way clustered standard errors:
+## Clustered by CBSA
+## Clustered by State
+## Correcting for overlapping membership
+
+# Limitations
+## Does not estimate variance at CBSA or state level.
+  ## Cannot ICC: cannot attribute any variation to CBSA or state
+## Does NOT add CBSA or state intercepts
+## No cluster-level estimates
+## Does NOT change coefficient estimates
+## Leaves the model as simple OLS.
+  ## Only adjusts standard errors
+  ## Only adjusts the variance-covariance matrix.
+  ## Assumes independence across clusters
+
+cr_model <- feols(
+  pm25 ~ pct_white*pct_pov + ruca_agg + density_log,
+  data = cbsa_data,
+  cluster = ~ cbsa_id + state_abb)
+
+summary(cr_model)
+
+```
+
+```{r}
+
+# Model Diagnostics 
+
+# Compare cluster SEs
+
+coefs <- names(coef(cr_model))
+
+se_table <- data.table(
+  term = coefs,
+  cluster_cbsa   = sqrt(diag(vcov(cr_model, cluster = ~cbsa_id))),
+  cluster_state = sqrt(diag(vcov(cr_model, cluster = ~state_abb))),
+  cluster_both = sqrt(diag(vcov(cr_model, cluster = ~cbsa_id + state_abb))))
+
+se_table <-  se_table %>% mutate(term = case_when(term == "pct_white" ~ "Percent White in pop",
+               term == "pct_pov" ~ "Percent pop in pov",
+               term == "ruca_agg" ~ "Rural-Urban Commuting Area",
+               term == "density_log" ~ "Log density (people/sq km)",
+               term == "pct_white:pct_pov" ~ "White X poverty", TRUE ~ term),
+               cluster_cbsa = round(cluster_cbsa, 4),
+               cluster_state = round(cluster_state, 4),
+               cluster_both = round(cluster_both, 4))
+
+se_table
+
+gt_table <- gt(se_table)
+
+# Save as PNG
+gtsave(gt_table, "se_table.png")
+
+## Quick model comparison using AIC and BIC
+
+AIC(cr_model)
+BIC(cr_model)
+AIC(cc_model)
+BIC(cc_model)
+
+# Create and save results table
+
+cr_tbl <- tbl_regression(
+  cr_model,
+  intercept= TRUE,
+  conf.int = TRUE,
+  estimate_fun = function(x) sprintf("%.4f", x),
+  label = list(pct_white ~ "Percent White in pop",
+               pct_pov ~ "Percent pop in pov",
+               ruca_agg ~ "Rural-Urban Commuting Area",
+               density_log ~ "Log density (people/sq km)"
+               )) %>%
+  bold_labels() %>%  modify_header(label ~ "Term") %>%  # rename 'Characteristic' -> 'Term'
+  modify_caption("**Multiway cluster adjusted SE Model for PM2.5**") 
+
+as_gt(cr_tbl) %>%
+  gt::gtsave("model_crse_results.png")
+
+```
+
+```{r}
+
+# Approach 4: Generalized additive mixed models (GAMMs)
+
+# In GAMs beta coefficients from Linear Regression are replaced with a flexible function (splines) that allows nonlinear relationships 
+
+# Splines allow us to model non-linear relationships for each feature. The sum of many splines forms a GAM.The result is a highly flexible model which still has some of the explainability of a linear regression.
+
+## GAMM Using nlme for multilevel modeling part
+cbsa_data$state_cbsa <- interaction(cbsa_data$state_abb, cbsa_data$cbsa_id)
+
+gam_nlm <- gamm(pm25~s(pct_white) + pct_white:pct_pov + pct_pov + ruca_agg + density_log, data= cbsa_data,random = list(state_abb = ~1, state_cbsa = ~1), method = "REML")
+
+```
+
+```{r}
+
+# Model Diagnostics
+
+# Use these GAMMs to obtain comparison between linear and smooth models (These GAMMS LMM part based on lme4)
+smooth_model <- gamm4(pm25~s(pct_white) + pct_white:pct_pov + pct_pov + ruca_agg + density_log, data= cbsa_data,random =~(1|state_abb / cbsa_id))
+
+linear_model <- gamm4(pm25~pct_white + pct_white:pct_pov + pct_pov + ruca_agg + density_log, data= cbsa_data,random =~(1|state_abb / cbsa_id))
+
+anova(linear_model$mer, smooth_model$mer, test="Chisq")
+
+# Plot smooth terms to assess non-linearity of relationship between pm2.5 and pct_white
+png("gam_smooth_plot.png", width = 800, height = 600, res = 120)
+
+plot(gam_nlm$gam, shade = TRUE, pages = 1)
+
+# Close device
+dev.off()
+
+
+logLik(gam_nlm$lme)
+AIC(gam_nlm$lme)
+BIC(gam_nlm$lme)
+gam_nlm$lme$sigma
+
+```
+
+```{r}
+
+# Results Table 
+
+# Fixed Effect Part
+
+gam_tbl <- tbl_regression(
+  gam_nlm$lme,
+  intercept= TRUE,
+  conf.int = TRUE,
+  estimate_fun = function(x) sprintf("%.5f", x),
+  label = list(`Xs(pct_white)Fx1` ~ "Percent White in pop",
+               Xpct_pov ~ "Percent pop in pov",
+               Xruca_aggsuburban ~ "Urbanicity - Suburban",
+               Xruca_aggurban ~ "Urbanicity - Urban",
+               `Xdensity_log` ~ "Log density (people/sq km)",
+               `X(Intercept)` ~ "Intercept",
+               `Xpct_pov:pct_white` ~ "pct White X pct pov"
+               #bc ~ "Black carbon conc",
+               #hyads ~ "HyADS"
+               #pct_white:pct_pov ~ "White X pov",
+               #bc:hyads ~ " Black carbon X HyADS"
+               )
+) %>%
+  bold_labels() %>%  modify_header(label ~ "Term") %>%  # rename 'Characteristic' -> 'Term'
+  modify_caption("**Non-linear GAMM for PM2.5**") 
+
+as_gt(gam_tbl) %>%
+  gt::gtsave("model_gamm_results.png")
+
+## smooth terms part
+
+smooth_df <- as.data.frame(summary(gam_nlm$gam)$s.table)
+smooth_df$term <- rownames(smooth_df)
+
+smooth_df <- smooth_df[, c("term", "edf", "F", "p-value")]
+colnames(smooth_df) <- c("term", "edf", "statistic", "p.value")
+
+smooth_df <-  smooth_df %>% mutate(p.value = case_when(p.value==0~"<0.001", TRUE~as.character(p.value)))
+
+smooth_df %>%
+  gt() %>%
+  tab_header(title = "Smooth Terms") %>%
+  gtsave("smooth_terms_gt.png")
+
+```
+
+**Table 4: Generalized Additive Mixed Model (GAMM) Results**, including the smoothed term. These results corroborate the results from the Nested LMM model (Table 3). The smoothed percent White term was found to be statistically significant. Regardless, the difference in results from this model and the more parsimonious Nested LMM model are very slight. 
+
+>
+
+```{r, out.width="6in", fig.align = "center", eval=TRUE}
+
+knitr::include_graphics("model_gamm_results.png")
+
+```
+
+```{r, out.width="3in", fig.align = "center", eval=TRUE}
+
+knitr::include_graphics("p9185_p2_g2/smooth_terms_gt.png")
+
+```
+
+```{r, include = FALSE}
+
+# Secondary Outcome: Black Carbon
+
+bc_res <- lmerTest::lmer(bc ~ pct_white*pct_pov 
+               + ruca_agg + log(dens_mult)  + (1 | state_abb/cbsa_id),
+               data = tract)
+tbl_regression(
+  bc_res,
+  intercept = TRUE,
+  estimate_fun = function(x) {
+    ifelse(abs(x) < 0.001,
+           formatC(x, format = "e", digits = 2),
+           formatC(x, format = "f", digits = 3))
+  }) |> 
+  bold_p() |> 
+  bold_labels() |> 
+  as_gt() |> 
+  tab_options(latex.tbl.pos = "h")
+
+```
+
